@@ -27,6 +27,8 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
+      - key: BREVO_API_KEY # used instead of Resend when set; EMAIL_FROM = a Brevo verified sender
+        sync: false
       - key: EMAIL_FROM # onboarding@resend.dev works until a domain is verified
         value: Faz3a <onboarding@resend.dev>
       - key: TURNSTILE_SECRET

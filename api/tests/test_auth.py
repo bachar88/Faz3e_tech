@@ -1,4 +1,5 @@
 import hashlib
+import json
 import time
 from datetime import UTC, datetime, timedelta
 from http.cookies import SimpleCookie
@@ -473,3 +474,28 @@ async def test_dev_login_as_creates_the_user_once(client: AsyncClient, db: Async
     }
     async with db.connect() as conn:
         assert await conn.scalar(text("SELECT count(*) FROM users")) == 1
+
+
+async def test_brevo_sends_the_code_from_the_verified_address(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.auth.mailer import BrevoMailer
+
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(201, json={"messageId": "x"})
+
+    real_client = httpx.AsyncClient
+    monkeypatch.setattr(
+        httpx,
+        "AsyncClient",
+        lambda **kwargs: real_client(transport=httpx.MockTransport(handler), **kwargs),
+    )
+    await BrevoMailer("key", "Faz3a <me@example.com>").send_code("you@example.com", "123456")
+    body = json.loads(sent[0].content)
+    assert sent[0].headers["api-key"] == "key"
+    assert body["sender"] == {"name": "Faz3a", "email": "me@example.com"}
+    assert body["to"] == [{"email": "you@example.com"}]
+    assert "123456" in body["subject"]
