@@ -5,6 +5,7 @@ body.live-mode .scenario-entry,
 body.live-mode [data-action="reset-demo"],
 body.live-mode [data-action="about-demo"],
 body.live-mode .auth-demo-note,
+body.live-mode .verify-card,
 body.live-mode a[href="#nearby/offers"],
 body.live-mode a[href="#offer/new"] { display: none !important; }
 

@@ -407,7 +407,14 @@
   }
 
   // ---------------------------------------------------------------- shell
-  save = function liveSave() { updateNavigation(); };
+  // Profile details the API doesn't hold yet (bio, skills, blood type, things I can lend) stay in
+  // this browser; the nickname and counts come from the API.
+  const PROFILE = 'faz3a-live-profile-v1';
+  save = function liveSave() {
+    const { nickname, confirmed, verification, verifyInfo, ...kept } = state.profile;
+    writeJson(PROFILE, kept);
+    updateNavigation();
+  };
   nearbyModeLinks = () => '';
   flowDemoControls = () => '';
   const baseRender = render;
@@ -858,7 +865,7 @@
 
   // ---------------------------------------------------------------- start
   async function start() {
-    state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...state.profile, confirmed: 0 } };
+    state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...state.profile, ...readJson(PROFILE, {}), confirmed: 0 } };
     const remembered = readJson('faz3a-live-place-v1', null);
     if (remembered && Array.isArray(remembered.point)) { AREAS['My location'] = remembered.point; ui.area = 'My location'; mapCenter = remembered.point; }
     app.innerHTML = `<section class="page-view"><div class="panel empty-state live-boot" role="status">${icon('loader-circle', 'form-spinner')}<h2>فزعة تتحلّ…</h2><p>أوّل مرّة تنجم تاخو دقيقة، السيرفور يفيق.</p></div></section>`;
