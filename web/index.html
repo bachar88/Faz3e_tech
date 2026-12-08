@@ -23,9 +23,14 @@
   <link rel="stylesheet" href="profile.css">
   <link rel="stylesheet" href="discovery.css">
   <link rel="stylesheet" href="portrait.css">
+<<<<<<< Updated upstream
   <link rel="stylesheet" href="live.css">
   <script src="config.js"></script>
   <style>.live-app-banner{position:relative;z-index:1000;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:center;padding:8px 12px;background:#6BD0BE;color:#0C2925;font-weight:600;font-size:14px;text-align:center}.live-app-banner a{color:#0C2925;text-decoration:underline;font-weight:800}</style>
+=======
+  <link rel="stylesheet" href="about.css">
+  <link rel="stylesheet" href="assistant.css">
+>>>>>>> Stashed changes
   <script defer src="forms.js"></script>
   <script defer src="flows.js"></script>
   <script defer src="experience.js"></script>
@@ -33,6 +38,8 @@
   <script defer src="offer-forms.js"></script>
   <script defer src="offer-flows.js"></script>
   <script defer src="auth.js"></script>
+  <script defer src="about.js"></script>
+  <script defer src="assistant.js"></script>
   <script defer src="app.js"></script>
   <script defer src="live.js"></script>
 </head>
@@ -41,11 +48,11 @@
   <div class="live-app-banner" role="note"><span>هذي نسخة تجريبية للعرض. باش تطلب معاونة ولا تعاون بالحق:</span> <a href="https://faz3a-lt4c.onrender.com/" rel="noopener">حل تطبيقة فزعة ←</a></div>
   <header class="app-header">
     <a class="brand" href="#nearby" aria-label="فزعة — الصفحة اللولة"><span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#hand-helping"></use></svg></span><span><span class="brand-name" dir="rtl">فزعة<span class="brand-dot">.</span></span><span class="brand-tagline">مع بعضنا تونس خير.</span></span></a>
-    <nav class="desktop-nav" aria-label="التنقّل الرئيسي"><a class="nav-button" href="#nearby" data-nav="nearby">قريب ليا</a><a class="nav-button" href="#activity" data-nav="activity">نشاطي <span class="nav-count" hidden></span></a><a class="nav-button" href="#profile" data-nav="profile">حسابي</a></nav>
+    <nav class="desktop-nav" aria-label="التنقّل الرئيسي"><a class="nav-button" href="#nearby" data-nav="nearby">قريب ليا</a><a class="nav-button" href="#activity" data-nav="activity">نشاطي <span class="nav-count" hidden></span></a><a class="nav-button" href="#profile" data-nav="profile">حسابي</a><a class="nav-button" href="#about" data-nav="about">شكون أحنا</a></nav>
     <div class="header-actions"><button class="icon-button guide-button" data-action="guide" aria-label="حل دليل فزعة"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#message-circle"></use></svg></button><a class="btn primary header-request" href="#request/new"><span class="request-cta-icon" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#plus"></use></svg></span>نستحق معاونة</a><a href="#profile" class="avatar-button" aria-label="حسابي — الدخول ولا إنشاء حساب"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#user"></use></svg></a></div>
   </header>
   <main id="app"></main>
-  <nav class="mobile-nav" aria-label="التنقّل الرئيسي"><a class="nav-button" href="#nearby" data-nav="nearby"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map"></use></svg><span>قريب ليا</span></a><a class="nav-button" href="#activity" data-nav="activity"><span class="nav-icon-wrap"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#activity"></use></svg><span class="nav-count" hidden></span></span><span>نشاطي</span></a><a class="nav-button" href="#profile" data-nav="profile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#user"></use></svg><span>حسابي</span></a></nav>
+  <nav class="mobile-nav" aria-label="التنقّل الرئيسي"><a class="nav-button" href="#nearby" data-nav="nearby"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map"></use></svg><span>قريب ليا</span></a><a class="nav-button" href="#activity" data-nav="activity"><span class="nav-icon-wrap"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#activity"></use></svg><span class="nav-count" hidden></span></span><span>نشاطي</span></a><a class="nav-button" href="#profile" data-nav="profile"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#user"></use></svg><span>حسابي</span></a><a class="nav-button" href="#about" data-nav="about"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#info"></use></svg><span>شكون أحنا</span></a></nav>
   <div id="modal-root"></div><div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript><p style="padding:24px">فعّل JavaScript باش تنجم تستعمل النسخة التجريبية متاع فزعة.</p></noscript>
 </body>

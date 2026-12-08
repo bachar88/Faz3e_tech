@@ -169,6 +169,10 @@ function renderCreate(editId) {
           ${steps.map((label, index) => `<div class="step ${draftStep === index + 1 ? 'active' : draftStep > index + 1 ? 'complete' : ''}" ${draftStep === index + 1 ? 'aria-current="step"' : ''}><span class="step-number">${draftStep > index + 1 ? icon('check') : index + 1}</span><span>${label}</span></div>`).join('')}
         </div>
         <form id="request-form" class="panel request-form" novalidate aria-busy="${requestFormUI.submitting}">
+          <div class="ai-assist-row">
+            <span class="field-hint">${icon('info')}ما تعرفش كيفاش تبدا؟</span>
+            <button class="ai-assist-button" type="button" data-action="ai-assist"><span class="ai-assist-icon">${icon('sparkles')}</span><span>مساعد فزعة<span class="ai-assist-beta">بيتا</span></span></button>
+          </div>
           <fieldset class="request-form-fields" ${requestFormUI.submitting ? 'disabled' : ''}>
             ${requestFormStep()}
           </fieldset>
@@ -179,6 +183,11 @@ function renderCreate(editId) {
             <button class="btn secondary" type="button" data-form-action="${draftStep > 1 ? 'previous-step' : 'leave'}" ${requestFormUI.submitting ? 'disabled' : ''}>${draftStep > 1 ? 'نرجع' : 'نكمّل بعد'}</button>
             <button class="btn primary" type="submit" ${requestFormUI.submitting ? 'disabled' : ''}>
               ${requestFormUI.submitting ? `${icon('loader-circle', 'form-spinner')}نحفظو في الطلب…` : draftStep === 3 ? (requestFormUI.publishError ? 'نعاود نحاول' : editing ? 'نحفظ التغييرات' : 'ننشر الطلب') : 'نكمل'}
+            </button>
+          </div>
+          <div class="offline-pin-row">
+            <button class="offline-pin-button" type="button" data-form-action="offline-pin">
+              ${icon('message-circle')}<span class="offline-pin-copy"><strong>ما عندكش إنترنت؟</strong><small>عادي، تنجم تحط البلاصة بـ SMS.</small></span>
             </button>
           </div>
         </form>
@@ -468,6 +477,8 @@ function handleFormClick(target) {
   } else if (action === 'choose-location') {
     persistDraft();
     showLocationPicker('draft');
+  } else if (action === 'offline-pin') {
+    showOfflineSmsNotice();
   } else if (action === 'draft-help') {
     showDraftExample();
   } else if (action === 'use-example') {
@@ -478,6 +489,10 @@ function handleFormClick(target) {
     document.getElementById('request-description')?.focus();
   }
   return true;
+}
+
+function showOfflineSmsNotice() {
+  openModal('قريباً', `<p class="modal-intro">الخدمة هاذي مازالت تتحضّر.</p><p>باش تنجم تبعث SMS فيه كود معيّن لرقمنا، و النظام يحط البلاصة على الخريطة بدليك — حتى كي ما يكونش عندك إنترنت.</p>`, '<button class="btn primary full" data-action="close-modal">فهمت</button>');
 }
 
 function handleFormInput(event) {

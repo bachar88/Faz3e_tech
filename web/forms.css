@@ -267,6 +267,44 @@
 .request-form-view .form-actions .btn {
   min-height: 50px;
 }
+.offline-pin-row {
+  margin-top: 12px;
+}
+.offline-pin-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid #4A3F27;
+  border-radius: 9px;
+  background: #E8BC650D;
+  color: #E8BC65;
+  text-align: start;
+}
+.offline-pin-button:hover {
+  background: #E8BC651A;
+  border-color: #E8BC65;
+}
+.offline-pin-button .icon {
+  width: 19px;
+  height: 19px;
+  flex-shrink: 0;
+}
+.offline-pin-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.offline-pin-copy strong {
+  font-size: .875rem;
+  font-weight: 600;
+}
+.offline-pin-copy small {
+  font-size: .8125rem;
+  opacity: .8;
+}
 .request-form[aria-busy="true"] .request-form-fields {
   opacity: .7;
 }
