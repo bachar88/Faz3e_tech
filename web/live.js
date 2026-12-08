@@ -432,7 +432,7 @@
       ${!code && CONFIG.googleClientId ? '<div id="live-google" class="live-google"></div><p class="live-or"><span>ولا</span></p>' : ''}
       <form id="live-auth-form" class="panel auth-form" novalidate aria-labelledby="auth-title" aria-busy="${auth.busy}">
         ${code
-          ? `<div class="form-field"><label for="live-code">الكود</label><input id="live-code" name="code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required></div>`
+          ? `<div class="form-field"><label for="live-code">الكود</label><input id="live-code" name="code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" required></div>`
           : `<div class="form-field"><label for="live-email">الإيميل</label><input id="live-email" name="email" type="email" dir="ltr" autocomplete="email" value="${esc(auth.email)}" placeholder="nom@exemple.com" required><span class="field-hint">ما يظهر لحد. الناس تشوف كان اسمك المستعار.</span></div>`}
         <p id="auth-submit-error" class="auth-submit-error" role="alert" ${auth.error ? '' : 'hidden'}>${esc(auth.error)}</p>
         <button class="btn primary full auth-submit" type="submit" ${auth.busy ? 'disabled' : ''}>${auth.busy ? `${icon('loader-circle', 'form-spinner')}استنّى شوية…` : code ? 'ندخل' : 'ابعثلي الكود'}</button>
@@ -497,7 +497,11 @@
       if (route() === 'auth/login' || route() === 'auth/signup') renderAuth();
       return;
     }
-    const code = form.elements.code.value.trim().replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660));
+    // Pasted codes can carry spaces or other text; Arabic keyboards type \u0660-\u0669.
+    const code = form.elements.code.value
+      .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0))
+      .replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) { auth.error = 'الكود فيه 6 أرقام.'; renderAuth(); return; }
     signedIn(call('POST', '/auth/email/verify', { email: auth.email, code }));
   }

@@ -161,10 +161,8 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => void }) {
           className={`${FIELD} mt-1 tracking-[0.2em]`}
           inputMode="numeric"
           autoComplete="one-time-code"
-          pattern="[0-9]{6}"
-          maxLength={6}
           value={code}
-          onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+          onChange={(event) => setCode(toDigits(event.target.value).slice(0, 6))}
           aria-describedby={verify.error ? `${codeId}-error` : undefined}
           autoFocus
         />
@@ -210,4 +208,12 @@ function EmailCode({ onSignedIn }: { onSignedIn: () => void }) {
       </button>
     </form>
   )
+}
+
+// Codes may be pasted with spaces or typed with Arabic-Indic digits: keep the six digits.
+function toDigits(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\D/g, '')
 }
