@@ -211,8 +211,8 @@ function requestFormStep() {
     </div>
     <div class="form-field">
       <div class="label-row"><label for="request-description">شوية تفاصيل</label><button type="button" class="text-button" data-form-action="draft-help">${icon('message-circle')}عاونّي نفسّر</button></div>
-      <textarea dir="auto" id="request-description" name="description" data-draft="description" rows="4" maxlength="700" placeholder="شنوة تستحق؟ وشنوة يلزم اللي باش يعاونك يعرف؟" aria-describedby="description-hint description-error"${draftInvalid('description')} required>${esc(draft.description)}</textarea>
-      <div class="form-hint-row"><span id="description-hint" class="field-hint">جملة ولا زوز يكفيو. خلّي التفاصيل الخاصة لبعد.</span><span id="description-count" class="field-hint form-character-count" aria-hidden="true">${draft.description.length}/700</span></div>
+      <textarea dir="auto" id="request-description" name="description" data-draft="description" rows="4" maxlength="500" placeholder="شنوة تستحق؟ وشنوة يلزم اللي باش يعاونك يعرف؟" aria-describedby="description-hint description-error"${draftInvalid('description')} required>${esc(draft.description)}</textarea>
+      <div class="form-hint-row"><span id="description-hint" class="field-hint">جملة ولا زوز يكفيو. خلّي التفاصيل الخاصة لبعد.</span><span id="description-count" class="field-hint form-character-count" aria-hidden="true">${draft.description.length}/500</span></div>
       ${draftFieldError('description')}
     </div>`;
   if (draftStep === 2) return `
@@ -494,7 +494,7 @@ function handleFormInput(event) {
   }
   if (field === 'description') {
     const count = document.getElementById('description-count');
-    if (count) count.textContent = `${draft.description.length}/700`;
+    if (count) count.textContent = `${draft.description.length}/500`;
   }
   if (requestFormUI.publishError) {
     requestFormUI.publishError = '';

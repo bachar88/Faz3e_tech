@@ -1,5 +1,16 @@
 # Faz3a interactive prototype
 
+## Live mode
+
+The same pages run on the real backend when `config.js` says `live: true`. The Render image
+(infra/render/Dockerfile) serves this folder at `/`, the admin console at `/admin/` and the API
+at `/api`, and writes that `config.js` (with the Turnstile site key). `live.js` then replaces the
+sample data with the API: email-code sign-in, nearby pins on an OpenStreetMap map of Tunisia,
+posting a request, accepting one, the private chat in real time, confirming and rating.
+Offers ("معاونة متوفّرة") and the demo scenarios have no backend yet, so live mode hides them.
+Anywhere else (Vercel, `py -m http.server`), `config.js` says `live: false` and this stays the
+prototype below.
+
 Tunisian Arabic Derija in Arabic script with a right-to-left layout, designed for mobile first, with a desktop map and request list.
 
 # Start Here :

@@ -12,6 +12,9 @@ const apiProxy: Record<string, ProxyOptions> = {
   },
 }
 
+// Where the console is served from: `/` on its own host, `/admin/` next to the citizen app.
+const BASE = process.env.VITE_BASE || '/'
+
 const pwa = VitePWA({
   strategies: 'injectManifest',
   srcDir: 'src/sw',
@@ -20,20 +23,20 @@ const pwa = VitePWA({
   registerType: 'autoUpdate',
   includeManifestIcons: false,
   manifest: {
-    id: '/',
+    id: BASE,
     name: 'Faz3a Admin',
     short_name: 'Faz3a',
     description: 'Watch Faz3a work: live pins, alert waves, real timings and privacy checks.',
     lang: 'en',
-    start_url: '/',
-    scope: '/',
+    start_url: BASE,
+    scope: BASE,
     display: 'standalone',
     background_color: '#F3F6F5',
     theme_color: '#F3F6F5',
     icons: [
-      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-      { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+      { src: `${BASE}icons/icon-192.png`, sizes: '192x192', type: 'image/png' },
+      { src: `${BASE}icons/icon-512.png`, sizes: '512x512', type: 'image/png' },
+      { src: `${BASE}icons/icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   },
   injectManifest: {
@@ -60,6 +63,7 @@ function preconnectApi(apiBase: string | undefined): Plugin {
 }
 
 export default defineConfig(({ mode }) => ({
+  base: BASE,
   plugins: [react(), tailwindcss(), pwa, preconnectApi(loadEnv(mode, process.cwd(), 'VITE_').VITE_API_BASE)],
   build: {
     chunkSizeWarningLimit: 1200,
