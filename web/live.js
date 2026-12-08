@@ -1,0 +1,881 @@
+'use strict';
+
+/*
+ * Live mode: the same screens as the prototype, on the real Faz3a API.
+ *
+ * The Render image serves this site at / and the API at /api (one origin, HttpOnly session
+ * cookie, X-Faz3a header on writes, WebSocket at /api/ws). Its config.js sets `live: true`.
+ * Elsewhere (Vercel, local) config.js says `live: false` and nothing here runs: the prototype
+ * keeps its sample data in the browser.
+ *
+ * The prototype's screens read `state.requests`; here that list is rebuilt from the API
+ * (pins nearby, my requests, requests I accepted), and the actions that changed local data
+ * call the API instead.
+ */
+(function liveMode() {
+  const CONFIG = window.FAZ3A_CONFIG || {};
+  if (!CONFIG.live) return;
+  document.body.classList.add('live-mode');
+
+  // ---------------------------------------------------------------- API
+  class LiveError extends Error {
+    constructor(status, code, message) { super(message || code); this.status = status; this.code = code; }
+  }
+  async function call(method, path, body) {
+    const headers = { Accept: 'application/json' };
+    if (method !== 'GET') headers['X-Faz3a'] = '1';
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    let response;
+    try {
+      response = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) });
+    } catch {
+      throw new LiveError(0, 'offline');
+    }
+    if (response.status === 204) return null;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) throw new LiveError(response.status, data?.error?.code || 'http_error', data?.error?.message);
+    return data;
+  }
+  const ERRORS = {
+    offline: 'ما نجّمناش نوصلو للسيرفور. ثبّت في الاتصال وعاود جرّب.',
+    not_authenticated: 'لازمك تدخل لحسابك قبل.',
+    forbidden: 'ما عندكش الحق تعمل هالحاجة.',
+    cannot_accept_own: 'ما تنجمش تقبل طلبك إنت.',
+    not_found: 'الطلب هذا ما عادش موجود.',
+    request_taken: 'الطلب هذا لقى شكون يعاون. شوف طلب آخر.',
+    already_accepted: 'إنت ديجا قبلت الطلب هذا.',
+    not_allowed: 'الحاجة هاذي ما عادش ممكنة للطلب هذا.',
+    too_many_open_requests: 'عندك برشة طلبات محلولة. سكّر واحد قبل ما تنشر طلب جديد.',
+    renew_limit: 'جدّدت الطلب هذا 3 مرّات. انشر طلب جديد.',
+    nickname_taken: 'الاسم هذا مستعمل. اختار اسم آخر.',
+    rate_limited: 'برشة محاولات. استنّى شوية وعاود.',
+    turnstile_failed: 'التثبّت اللي إنت موش روبو ما نجحش. عاود جرّب.',
+    code_invalid: 'الكود غالط. ثبّت فيه وعاود.',
+    code_expired: 'الكود وفى وقتو. اطلب كود جديد.',
+    validation_error: 'فمّا معلومة موش صحيحة. ثبّت وعاود.'
+  };
+  const errorText = error => ERRORS[error?.code] || 'صار مشكل. جرّب مرّة أخرى.';
+
+  // ---------------------------------------------------------------- catalog
+  const URGENCY_OF = { 1: 'flexible', 2: 'today', 3: 'urgent' };
+  const URGENCY_TO = { flexible: 1, today: 2, urgent: 3 };
+  const NEEDS = {
+    flat_tire: { icon: 'car', label: 'تبديل عجلة' },
+    breakdown: { icon: 'wrench', label: 'كرهبة طاحت في الثنيّة' },
+    blood: { icon: 'droplet', label: 'تبرّع بالدم' },
+    wheelchair: { icon: 'heart', label: 'كرسي متحرّك' },
+    medicine: { icon: 'pill', label: 'دواء' },
+    oxygen: { icon: 'heart', label: 'أكسجين' },
+    water: { icon: 'shopping-bag', label: 'ماء' },
+    food: { icon: 'shopping-bag', label: 'ماكلة' },
+    other_essential: { icon: 'shopping-bag', label: 'حاجة ضرورية' },
+    power_outage: { icon: 'zap', label: 'شحن ولا ضوء مقصوص' },
+    generator: { icon: 'zap', label: 'مولّد كهرباء' }
+  };
+  // The form asks for a category only; the API also wants a need inside it.
+  function guessNeed(category, text) {
+    const t = String(text || '').toLowerCase();
+    const has = (...words) => words.some(w => t.includes(w));
+    if (category === 'transport') return has('عجل', 'pneu', 'tire', 'roue', 'كاوتش') ? 'flat_tire' : 'breakdown';
+    if (category === 'medical') {
+      if (has('دم', 'sang', 'blood')) return 'blood';
+      if (has('كرسي', 'fauteuil', 'wheelchair')) return 'wheelchair';
+      if (has('أكسجين', 'اكسجين', 'oxyg')) return 'oxygen';
+      return 'medicine';
+    }
+    if (category === 'essentials') {
+      if (has('ماء', 'eau', 'water')) return 'water';
+      if (has('ماكل', 'أكل', 'خبز', 'food', 'nourriture', 'قضية', 'courses')) return 'food';
+      return 'other_essential';
+    }
+    if (category === 'energy') return has('مولّد', 'مولد', 'générateur', 'generator') ? 'generator' : 'power_outage';
+    return 'other_essential';
+  }
+
+  // The prototype only knew central Tunis. Here the map covers Tunisia.
+  Object.assign(AREAS, {
+    'La Marsa': [36.8782, 10.3247], 'Ariana': [36.8665, 10.1647], 'Ben Arous': [36.7531, 10.2189],
+    'Bizerte': [37.2744, 9.8739], 'Nabeul': [36.4561, 10.7376], 'Sousse': [35.8256, 10.6084],
+    'Monastir': [35.7643, 10.8113], 'Kairouan': [35.6781, 10.0963], 'Sfax': [34.7406, 10.7603],
+    'Gabès': [33.8815, 10.0982], 'Gafsa': [34.425, 8.7842], 'Djerba': [33.8076, 10.8451]
+  });
+  Object.assign(AREA_LABELS, {
+    'My location': 'بلاصتي', 'La Marsa': 'المرسى', 'Ariana': 'أريانة', 'Ben Arous': 'بن عروس',
+    'Bizerte': 'بنزرت', 'Nabeul': 'نابل', 'Sousse': 'سوسة', 'Monastir': 'المنستير', 'Kairouan': 'القيروان',
+    'Sfax': 'صفاقس', 'Gabès': 'قابس', 'Gafsa': 'قفصة', 'Djerba': 'جربة'
+  });
+  const TUNISIA = [[30.2, 7.5], [37.6, 11.7]];
+  BOUNDS[0] = TUNISIA[0]; BOUNDS[1] = TUNISIA[1];
+  const TILES = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  if (window.L) {
+    // The prototype draws a picture of central Tunis; live mode draws real map tiles instead.
+    const imageOverlay = L.imageOverlay;
+    L.imageOverlay = function (url, bounds, options) {
+      if (String(url).includes('tunis-map')) return L.tileLayer(TILES, { maxZoom: 19, attribution: MAP_ATTRIBUTION });
+      return imageOverlay.apply(this, arguments);
+    };
+  }
+
+  // ---------------------------------------------------------------- helpers
+  function ago(iso) {
+    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+    if (minutes < 1) return 'توا';
+    if (minutes < 60) return `من ${minutes} دقيقة`;
+    const hours = Math.round(minutes / 60);
+    if (hours < 24) return hours === 1 ? 'من ساعة' : `من ${hours} ساعات`;
+    const days = Math.round(hours / 24);
+    return days === 1 ? 'البارح' : `من ${days} أيام`;
+  }
+  const clock = iso => new Date(iso).toLocaleTimeString('ar-TN', { hour: '2-digit', minute: '2-digit' });
+  function here() { return AREAS[ui.area] || CENTER; }
+  function kmFrom(lat, lon) {
+    const [lat0, lon0] = here(), rad = Math.PI / 180;
+    const a = Math.sin((lat - lat0) * rad / 2) ** 2 + Math.cos(lat0 * rad) * Math.cos(lat * rad) * Math.sin((lon - lon0) * rad / 2) ** 2;
+    return 12742 * Math.asin(Math.sqrt(a));
+  }
+  function readJson(key, fallback) { try { return JSON.parse(localStorage.getItem(key)) || fallback; } catch { return fallback; } }
+  function writeJson(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Memory only. */ } }
+
+  // ---------------------------------------------------------------- data
+  const live = {
+    me: null,
+    pins: new Map(),      // id -> PinPublic, around the chosen place
+    full: new Map(),      // id -> RequestPublic (with description), or null when gone
+    mine: new Map(),      // id -> RequestPrivate: my requests and the ones I accepted
+    messages: new Map(),  // id -> Message[]
+    drafts: new Map(),    // id -> chat text being typed
+    box: null,            // [west, south, east, north] the pins were loaded for
+    watching: null,
+    socket: null
+  };
+  // The meeting-point note stays private: it is sent in the chat once a helper accepts.
+  const MEETINGS = 'faz3a-live-meetings-v1';
+  const meetings = readJson(MEETINGS, {});
+
+  function toRecord(source) {
+    const need = NEEDS[source.need] || {};
+    const role = source.my_role || null;
+    const status = source.status === 'confirmed' ? 'completed' : source.status;
+    const helpers = source.helpers || [];
+    const nickname = source.org_name || source.author?.nickname || 'جار';
+    const full = live.full.get(source.id);
+    const description = source.description ?? full?.description;
+    const r = {
+      id: source.id, category: CATEGORIES[source.category] ? source.category : 'essentials', icon: need.icon,
+      title: source.title, description: description ?? '',
+      area: source.area_label || full?.area_label || 'تونس', distance: kmFrom(source.lat, source.lon),
+      age: ago(source.created_at), createdAt: Date.parse(source.created_at), urgency: URGENCY_OF[source.urgency] || 'today',
+      nickname, initials: nickname.slice(0, 2).toUpperCase(), helps: 0, official: Boolean(source.is_official),
+      volunteers: source.accepted_count || 0, capacity: source.capacity || 1,
+      coordinates: [source.lat, source.lon],
+      exact: source.exact ? [source.exact.lat, source.exact.lon] : [source.lat, source.lon],
+      navigation: source.navigation || null, needed: need.label, status, owner: role === 'author' ? 'me' : 'neighbor'
+    };
+    const messages = (live.messages.get(source.id) || []).map(m => ({
+      id: `m${m.id}`, from: m.mine ? 'me' : 'them', text: m.body, time: clock(m.created_at),
+      delivery: m.pending ? 'sending' : m.failed ? 'failed' : 'sent', read: m.read !== false
+    }));
+    if (role === 'author') {
+      r.meeting = meetings[source.id]?.text || 'البلاصة اللي حطّيتها كي نشرت الطلب.';
+      r.messages = messages; r.draftMessage = live.drafts.get(source.id) || '';
+      if (helpers.length) {
+        r.helper = helpers[0].nickname;
+        r.helperProfile = { nickname: helpers.map(h => h.nickname).join('، '), helps: 0 };
+        r.rating = helpers.find(h => h.stars)?.stars || 0;
+      }
+    } else if (role === 'helper') {
+      r.meeting = 'البلاصة بالضبط اللي حطّها صاحب الطلب.';
+      const rec = { status, helper: 'me', messages, draftMessage: live.drafts.get(source.id) || '' };
+      if (r.official) r.participation = rec;
+      else Object.assign(r, rec, { status });
+    }
+    return r;
+  }
+
+  let rebuildQueued = false;
+  function rebuild() {
+    rebuildQueued = false;
+    const seen = new Set(), records = [];
+    const mine = [...live.mine.values()].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    for (const item of mine) { seen.add(item.id); records.push(toRecord(item)); }
+    const others = [...live.pins.values()]
+      .filter(pin => !seen.has(pin.id) && live.full.get(pin.id) !== null)
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+    for (const pin of others) { seen.add(pin.id); records.push(toRecord({ ...pin, ...(live.full.get(pin.id) || {}) })); }
+    for (const [id, item] of live.full) if (item && !seen.has(id)) records.push(toRecord(item));
+    state.requests = records;
+    state.history = [];
+    updateNavigation();
+  }
+
+  async function loadMe() {
+    try { live.me = await call('GET', '/me'); } catch (error) { if (error.status !== 401) throw error; live.me = null; }
+    authSignedIn = Boolean(live.me);
+    try { sessionStorage.setItem(AUTH_SESSION_STORE, String(authSignedIn)); } catch { /* Memory only. */ }
+    if (live.me) {
+      state.profile.nickname = live.me.nickname;
+      state.profile.confirmed = live.me.confirmed_helps;
+      state.profile.available = live.me.helper?.available ?? state.profile.available;
+    }
+  }
+  async function loadMine() {
+    live.mine.clear();
+    if (!live.me) return;
+    const [authored, alerts] = await Promise.all([call('GET', '/me/requests'), call('GET', '/me/alerts')]);
+    for (const item of authored) live.mine.set(item.id, item);
+    for (const item of alerts.active) live.mine.set(item.id, item);
+    for (const alert of alerts.alerts) if (!live.mine.has(alert.request.id)) live.full.set(alert.request.id, alert.request);
+    sendMeetingNotes();
+  }
+  function boxAround([lat, lon]) { return [Math.max(-180, lon - 1.4), Math.max(-90, lat - 1.4), Math.min(180, lon + 1.4), Math.min(90, lat + 1.4)]; }
+  function inside(box, [lat, lon], margin = 0.4) { return box && lon > box[0] + margin && lon < box[2] - margin && lat > box[1] + margin && lat < box[3] - margin; }
+  async function loadPins(center = mapCenter) {
+    const box = boxAround(center);
+    const data = await call('GET', `/pins?bbox=${box.map(n => n.toFixed(4)).join(',')}`);
+    live.pins.clear();
+    for (const feature of data.features) if (feature.properties.status === 'open') live.pins.set(feature.id, feature.properties);
+    live.box = box;
+    sendSocket({ type: 'view', bbox: box });
+  }
+  async function refreshNearby(center) {
+    demo.nearby = 'loading';
+    if (route() === 'nearby') renderNearbyResults();
+    try { await loadPins(center); demo.nearby = 'normal'; } catch { demo.nearby = 'error'; }
+    rebuild();
+    if (route() === 'nearby') renderNearbyResults();
+  }
+  async function ensureFull(id) {
+    if (live.full.has(id) || live.mine.has(id)) return;
+    try { live.full.set(id, await call('GET', `/requests/${id}`)); } catch (error) { if (error.status === 404 || error.status === 422) live.full.set(id, null); else return; }
+    rebuild();
+    if (route() === `request/${id}`) render();
+  }
+  async function ensureMessages(id, force = false) {
+    if (!force && live.messages.has(id)) return;
+    try {
+      const list = await call('GET', `/requests/${id}/messages`);
+      const before = live.messages.get(id) || [];
+      const unread = new Set(before.filter(m => m.read === false).map(m => m.id));
+      const pending = before.filter(m => m.pending || m.failed);
+      live.messages.set(id, [...list.map(m => ({ ...m, read: !unread.has(m.id) })), ...pending]);
+    } catch { return; }
+    rebuild();
+    refreshFlowMessages(id);
+  }
+  function setMine(view) { if (view?.my_role) { live.mine.set(view.id, view); live.full.delete(view.id); } }
+
+  // ---------------------------------------------------------------- realtime
+  let socketDelay = 1000;
+  function sendSocket(message) { if (live.socket?.readyState === 1) live.socket.send(JSON.stringify(message)); }
+  function connectSocket() {
+    let socket;
+    try { socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`); } catch { return; }
+    live.socket = socket;
+    socket.onopen = () => {
+      socketDelay = 1000;
+      if (live.box) sendSocket({ type: 'view', bbox: live.box });
+      if (live.watching) sendSocket({ type: 'watch', request_id: live.watching });
+    };
+    socket.onmessage = event => { try { onEvent(JSON.parse(event.data)); } catch { /* Ignore a bad frame. */ } };
+    socket.onclose = () => {
+      if (live.socket !== socket) return;
+      live.socket = null;
+      setTimeout(connectSocket, socketDelay);
+      socketDelay = Math.min(socketDelay * 2, 30000);
+    };
+  }
+  function watch(id) {
+    if (live.watching === id) return;
+    live.watching = id;
+    sendSocket({ type: 'watch', request_id: id });
+  }
+  function scheduleRebuild(id) {
+    if (rebuildQueued) return;
+    rebuildQueued = true;
+    requestAnimationFrame(() => {
+      rebuild();
+      const current = route();
+      if (current === 'nearby') renderNearbyResults();
+      else if (current === 'activity' || (id && (current === `request/${id}` || current === `active/${id}`))) render();
+    });
+  }
+  const NOTICES = {
+    accepted_by: 'فمّا شكون قبل يعاونك! تنجم تحكي معاه توا.',
+    withdrawn: 'المعاون انسحب. طلبك رجع ظاهر للجيران.',
+    confirmed: 'المعاونة تأكّدت. يعطيك الصحة!',
+    taken: 'الطلب هذا لقى شكون يعاون.',
+    no_helper_yet: 'مازال ما لقينا حتى معاون. نوسّعو البحث شوية.'
+  };
+  async function onEvent(event) {
+    if (event.type === 'pin.created' || event.type === 'pin.updated') {
+      if (event.pin.status === 'open') live.pins.set(event.pin.id, event.pin); else live.pins.delete(event.pin.id);
+      if (live.full.get(event.pin.id)) live.full.set(event.pin.id, { ...live.full.get(event.pin.id), ...event.pin });
+      if (live.mine.has(event.pin.id)) live.mine.set(event.pin.id, { ...live.mine.get(event.pin.id), ...event.pin });
+      scheduleRebuild(event.pin.id);
+    } else if (event.type === 'pin.removed') {
+      live.pins.delete(event.id);
+      scheduleRebuild(event.id);
+    } else if (event.type === 'request.updated') {
+      const request = event.request;
+      if (request.my_role) setMine(request);
+      else if (live.mine.has(request.id)) live.mine.set(request.id, { ...live.mine.get(request.id), ...request });
+      else if (live.full.has(request.id)) live.full.set(request.id, request);
+      scheduleRebuild(request.id);
+    } else if (event.type === 'message.created') {
+      const message = { ...event.message, mine: event.message.sender === live.me?.nickname };
+      const onScreen = route() === `active/${event.request_id}`;
+      if (!live.messages.has(event.request_id)) {
+        live.messages.set(event.request_id, []);
+        ensureMessages(event.request_id, true);
+      }
+      const list = live.messages.get(event.request_id);
+      if (list.some(m => m.id === message.id)) return;
+      const sending = list.find(m => m.pending && m.mine && message.mine && m.body === message.body);
+      if (sending) Object.assign(sending, message, { pending: false });
+      else list.push({ ...message, read: onScreen || message.mine });
+      rebuild();
+      if (onScreen) refreshFlowMessages(event.request_id);
+      else if (!message.mine) toast('وصلك مساج جديد.');
+    } else if (event.type === 'notice') {
+      toast(NOTICES[event.kind] || event.message);
+      await refreshMine();
+      scheduleRebuild(event.request_id);
+    } else if (event.type === 'alert.created') {
+      const request = event.alert.request;
+      live.full.set(request.id, request);
+      toast(`طلب معاونة قريب منك: ${request.title}`);
+      scheduleRebuild(request.id);
+    }
+  }
+  async function refreshMine() { try { await loadMine(); } catch { /* Keep what we have. */ } rebuild(); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') return;
+    refreshMine().then(() => scheduleRebuild(route().split('/')[1]));
+    if (!live.socket) connectSocket();
+  });
+
+  // Once a helper accepted, the author's private meeting note goes into the chat.
+  async function sendMeetingNotes() {
+    for (const [id, note] of Object.entries(meetings)) {
+      const request = live.mine.get(id);
+      if (!request) continue;
+      if (note.sent || request.my_role !== 'author' || ['cancelled', 'expired', 'confirmed'].includes(request.status)) {
+        if (!['open', 'accepted'].includes(request.status)) { delete meetings[id]; writeJson(MEETINGS, meetings); }
+        continue;
+      }
+      if (request.status !== 'accepted' || !note.text || note.sending) continue;
+      note.sending = true;
+      try {
+        await call('POST', `/requests/${id}/messages`, { body: `بلاصة التلاقي: ${note.text}` });
+        note.sent = true; writeJson(MEETINGS, meetings);
+        ensureMessages(id, true);
+      } catch { /* Try again on the next refresh. */ }
+      note.sending = false;
+    }
+  }
+
+  // ---------------------------------------------------------------- bot check
+  let turnstileScript = null;
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve();
+    turnstileScript ||= new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      script.async = true; script.onload = resolve; script.onerror = reject;
+      document.head.append(script);
+    });
+    return turnstileScript;
+  }
+  async function humanToken(action, host) {
+    if (!CONFIG.turnstileSitekey) return 'no-sitekey';
+    await loadTurnstile();
+    const slot = document.createElement('div');
+    slot.className = 'live-turnstile';
+    (host || document.body).append(slot);
+    try {
+      return await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new LiveError(0, 'turnstile_failed')), 90000);
+        window.turnstile.render(slot, {
+          sitekey: CONFIG.turnstileSitekey, action, theme: 'dark', appearance: 'interaction-only',
+          callback: token => { clearTimeout(timer); resolve(token); },
+          'error-callback': () => { clearTimeout(timer); reject(new LiveError(0, 'turnstile_failed')); }
+        });
+      });
+    } finally {
+      setTimeout(() => slot.remove(), 0);
+    }
+  }
+
+  // ---------------------------------------------------------------- shell
+  save = function liveSave() { updateNavigation(); };
+  nearbyModeLinks = () => '';
+  flowDemoControls = () => '';
+  const baseRender = render;
+  render = function liveRender() {
+    const current = route();
+    if (current === 'nearby/offers' || current.startsWith('offer/')) { location.replace('#nearby'); return; }
+    if (current.startsWith('request/edit/')) { location.replace(`#active/${current.slice(13)}`); return; }
+    if (live.watching && current !== `active/${live.watching}`) watch(null);
+    baseRender();
+  };
+
+  // ---------------------------------------------------------------- sign in
+  const auth = { step: 'email', email: '', busy: false, error: '' };
+  renderAuth = function liveRenderAuth() {
+    if (isSignedIn()) { navigate(authSafeRoute(authContext.returnRoute), { replace: true }); return; }
+    const context = authContextMessage();
+    const code = auth.step === 'code';
+    app.innerHTML = `<section class="page-view auth-view"><div class="auth-container">
+      <button class="back-button auth-back" type="button" data-auth-action="back">${icon('chevron-left')}نرجع</button>
+      <div class="auth-heading"><span class="auth-emblem" aria-hidden="true">${icon(code ? 'mail' : 'user')}</span><h1 id="auth-title">ادخل لحسابك</h1><p>${code ? `بعثنالك كود فيه 6 أرقام لـ <bdi dir="ltr">${esc(auth.email)}</bdi>.` : 'نبعثولك كود بالإيميل. كان ما عندكش حساب، يتعمل وحدو.'}</p></div>
+      ${context ? `<p class="auth-context">${icon('info')}<span>${context}</span></p>` : ''}
+      ${!code && CONFIG.googleClientId ? '<div id="live-google" class="live-google"></div><p class="live-or"><span>ولا</span></p>' : ''}
+      <form id="live-auth-form" class="panel auth-form" novalidate aria-labelledby="auth-title" aria-busy="${auth.busy}">
+        ${code
+          ? `<div class="form-field"><label for="live-code">الكود</label><input id="live-code" name="code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="000000" required></div>`
+          : `<div class="form-field"><label for="live-email">الإيميل</label><input id="live-email" name="email" type="email" dir="ltr" autocomplete="email" value="${esc(auth.email)}" placeholder="nom@exemple.com" required><span class="field-hint">ما يظهر لحد. الناس تشوف كان اسمك المستعار.</span></div>`}
+        <p id="auth-submit-error" class="auth-submit-error" role="alert" ${auth.error ? '' : 'hidden'}>${esc(auth.error)}</p>
+        <button class="btn primary full auth-submit" type="submit" ${auth.busy ? 'disabled' : ''}>${auth.busy ? `${icon('loader-circle', 'form-spinner')}استنّى شوية…` : code ? 'ندخل' : 'ابعثلي الكود'}</button>
+        ${code ? '<button class="text-button" type="button" data-live-auth="change">نبدّل الإيميل ولا نعاود نبعث الكود</button>' : ''}
+      </form>
+      <button class="btn ghost full auth-guest-button" type="button" data-auth-action="back">نكمّل من غير حساب</button>
+    </div></section>`;
+    if (!code && CONFIG.googleClientId) mountGoogle();
+    requestAnimationFrame(() => document.getElementById(code ? 'live-code' : 'live-email')?.focus({ preventScroll: true }));
+  };
+  function mountGoogle() {
+    const host = document.getElementById('live-google');
+    if (!host) return;
+    const draw = () => {
+      if (!window.google?.accounts?.id || !document.body.contains(host)) return;
+      window.google.accounts.id.initialize({ client_id: CONFIG.googleClientId, callback: response => signedIn(call('POST', '/auth/google', { id_token: response.credential })) });
+      window.google.accounts.id.renderButton(host, { theme: 'filled_black', size: 'large', shape: 'pill', width: Math.min(360, host.clientWidth || 320), locale: 'ar' });
+    };
+    if (window.google?.accounts?.id) { draw(); return; }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client'; script.async = true; script.onload = draw;
+    document.head.append(script);
+  }
+  async function signedIn(promise) {
+    auth.busy = true; auth.error = '';
+    if (route() === 'auth/login' || route() === 'auth/signup') renderAuth();
+    try {
+      live.me = await promise;
+      authSignedIn = true;
+      try { sessionStorage.setItem(AUTH_SESSION_STORE, 'true'); } catch { /* Memory only. */ }
+      await loadMe();
+      await refreshMine();
+      reconnectSocket();
+      Object.assign(auth, { step: 'email', busy: false, error: '' });
+      const destination = authSafeRoute(authContext.returnRoute);
+      try { sessionStorage.removeItem(AUTH_RETURN_STORE); } catch { /* Nothing stored. */ }
+      navigate(destination, { replace: true });
+      toast(`مرحبا بيك ${live.me.nickname}!`);
+    } catch (error) {
+      auth.busy = false; auth.error = errorText(error);
+      if (route() === 'auth/login' || route() === 'auth/signup') renderAuth();
+    }
+  }
+  function reconnectSocket() {
+    const socket = live.socket;
+    live.socket = null;
+    socket?.close();
+    connectSocket();
+  }
+  async function submitAuth(form) {
+    if (auth.busy) return;
+    if (auth.step === 'email') {
+      const email = form.elements.email.value.trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) { auth.error = 'اكتب إيميل صحيح.'; renderAuth(); return; }
+      auth.email = email; auth.busy = true; auth.error = ''; renderAuth();
+      try {
+        const token = await humanToken('email_start', document.getElementById('live-auth-form'));
+        await call('POST', '/auth/email/start', { email, turnstile_token: token });
+        auth.step = 'code';
+      } catch (error) { auth.error = errorText(error); }
+      auth.busy = false;
+      if (route() === 'auth/login' || route() === 'auth/signup') renderAuth();
+      return;
+    }
+    const code = form.elements.code.value.trim().replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660));
+    if (!/^\d{6}$/.test(code)) { auth.error = 'الكود فيه 6 أرقام.'; renderAuth(); return; }
+    signedIn(call('POST', '/auth/email/verify', { email: auth.email, code }));
+  }
+  async function logout() {
+    try { await call('POST', '/auth/logout'); } catch { /* The cookie may already be gone. */ }
+    live.me = null; live.mine.clear(); live.messages.clear();
+    resetAuthState(); reconnectSocket(); rebuild(); closeModal();
+    navigate('nearby');
+    toast('خرجت من حسابك.');
+  }
+
+  // ---------------------------------------------------------------- nearby and map
+  ui.radius = 25;
+  const filteredRequestsBase = filteredRequests;
+  filteredRequests = function liveFilteredRequests() {
+    if (ui.radius === 3) ui.radius = 25; // The prototype's reset value; live distances are larger.
+    return filteredRequestsBase();
+  };
+  const showFiltersBase = showFilters;
+  showFilters = function liveShowFilters() {
+    showFiltersBase();
+    const select = document.getElementById('filter-radius');
+    if (select) select.innerHTML = [5, 25, 100, 500].map(n => `<option value="${n}" ${ui.radius === n ? 'selected' : ''}>${n === 500 ? 'تونس الكل' : `في حدود ${n} كم`}</option>`).join('');
+  };
+  const nearbyIntroBase = nearbyIntro;
+  nearbyIntro = selected => nearbyIntroBase(selected).replace(`في حدود ${ui.radius} كم`, ui.radius >= 500 ? 'تونس الكل' : `في حدود ${ui.radius} كم`);
+  initMap = function liveInitMap() {
+    const element = document.getElementById('map');
+    if (!element || !window.L) return;
+    map = L.map(element, { zoomControl: false, attributionControl: true, minZoom: 6, maxZoom: 18, maxBounds: TUNISIA, maxBoundsViscosity: 0.8, scrollWheelZoom: true });
+    L.tileLayer(TILES, { maxZoom: 19, attribution: MAP_ATTRIBUTION }).addTo(map);
+    map.setView(mapCenter, mapZoom);
+    map.attributionControl.setPrefix(false).setPosition('bottomleft');
+    L.marker(here(), { icon: L.divIcon({ className: 'you-marker', html: '<span class="you-dot"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: 'البلاصة اللي اخترتها', keyboard: false }).addTo(map);
+    map.on('moveend', () => {
+      const c = map.getCenter();
+      if (!inside(live.box, [c.lat, c.lng])) refreshNearby([c.lat, c.lng]);
+    });
+    updateMapMarkers(); requestAnimationFrame(() => map?.invalidateSize());
+  };
+  const renderNearbyBase = renderNearby;
+  renderNearby = function liveRenderNearby() {
+    renderNearbyBase();
+    clearTimeout(nearbyLoadTimer);
+    document.querySelector('.filter-button')?.classList.toggle('has-filters', ui.urgency !== 'all' || ui.radius !== 25 || ui.sort !== 'nearest');
+    document.getElementById('map')?.setAttribute('aria-label', 'خريطة طلبات المعاونة');
+    if (demo.nearby === 'loading' || !inside(live.box, mapCenter)) refreshNearby(mapCenter);
+  };
+  // Static maps on the request screens: 3 x 3 map tiles, centred on the point.
+  flowApproxMap = function liveApproxMap(r, confirmed = false) {
+    const [lat, lon] = confirmed ? r.exact : r.coordinates, zoom = confirmed ? 16 : 14, n = 2 ** zoom;
+    const x = (lon + 180) / 360 * n;
+    const y = (1 - Math.log(Math.tan(lat * Math.PI / 180) + 1 / Math.cos(lat * Math.PI / 180)) / Math.PI) / 2 * n;
+    const left = Math.round((x % 1) * 256 + 256), top = Math.round((y % 1) * 256 + 256);
+    const tiles = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => `<img src="https://tile.openstreetmap.org/${zoom}/${Math.floor(x) + dx}/${Math.floor(y) + dy}.png" style="left:${(dx + 1) * 256}px;top:${(dy + 1) * 256}px" alt="" loading="lazy">`)).join('');
+    return `<div class="detail-map live-tile-map" role="img" aria-label="${confirmed ? 'خريطة بلاصة التلاقي' : 'خريطة الحومة بالتقريب'}"><div class="live-tiles" style="left:calc(50% - ${left}px);top:calc(50% - ${top}px)">${tiles}</div><span class="approx-circle ${confirmed ? 'precise' : ''}"><span></span></span><span class="approx-label">${confirmed ? 'بلاصة التلاقي' : 'الحومة بالتقريب'}</span>${staticMapCredit()}</div>`;
+  };
+  function locate(onPlace) {
+    if (!navigator.geolocation) { onPlace(null); return; }
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        const point = [position.coords.latitude, position.coords.longitude];
+        const inTunisia = point[0] > TUNISIA[0][0] && point[0] < TUNISIA[1][0] && point[1] > TUNISIA[0][1] && point[1] < TUNISIA[1][1];
+        if (inTunisia) AREAS['My location'] = point;
+        onPlace(inTunisia ? point : null);
+      },
+      () => onPlace(null),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
+    );
+  }
+  useSampleLocation = function liveUseLocation() {
+    const hint = document.getElementById('picker-status');
+    if (!hint || !pickerState) return;
+    hint.textContent = 'نلوّجو على بلاصتك…';
+    locate(point => {
+      if (!pickerState) return;
+      if (!point) {
+        hint.classList.add('inline-location-error');
+        hint.innerHTML = `${icon('info')}ما نجّمناش نحدّدو بلاصتك في تونس. اختار المدينة من القائمة ولا اضغط على الخريطة.`;
+        return;
+      }
+      const select = document.getElementById('picker-area');
+      if (select && !select.querySelector('option[value="My location"]')) select.insertAdjacentHTML('afterbegin', '<option value="My location">بلاصتي</option>');
+      pickerState.area = 'My location'; pickerState.coords = point;
+      if (select) select.value = 'My location';
+      pickerMarker?.setLatLng(point); pickerMap?.setView(point, 16);
+      hint.classList.remove('inline-location-error');
+      hint.textContent = 'لقينا بلاصتك. تنجم تبدّلها بالضغط على الخريطة.';
+    });
+  };
+  const showLocationPickerBase = showLocationPicker;
+  showLocationPicker = function liveShowLocationPicker(context) {
+    showLocationPickerBase(context);
+    const hint = document.getElementById('picker-status');
+    if (hint) hint.textContent = 'استعمل بلاصتك، ولا اختار مدينة، ولا اضغط على الخريطة.';
+    if (context !== 'draft' && context !== 'offer-draft') {
+      // Browsing: a tap on the map moves the search there too.
+      requestAnimationFrame(() => pickerMap?.on('click', e => {
+        if (!pickerState) return;
+        AREAS['My location'] = [e.latlng.lat, e.latlng.lng];
+        const select = document.getElementById('picker-area');
+        if (select && !select.querySelector('option[value="My location"]')) select.insertAdjacentHTML('afterbegin', '<option value="My location">بلاصتي</option>');
+        pickerState.area = 'My location'; pickerState.coords = AREAS['My location'];
+        if (select) select.value = 'My location';
+        pickerMarker?.setLatLng(pickerState.coords);
+      }));
+    }
+  };
+
+  // ---------------------------------------------------------------- request form
+  newDraft = function liveNewDraft() {
+    return { category: '', title: '', description: '', urgency: 'today', area: ui.area, meeting: '', coordinates: [...here()] };
+  };
+  const renderCreateBase = renderCreate;
+  renderCreate = function liveRenderCreate(editId) {
+    if (editId) { navigate(`active/${editId}`, { replace: true }); return; }
+    renderCreateBase();
+  };
+  advanceDraft = async function liveAdvanceDraft() {
+    if (requestFormUI.submitting) return;
+    requestFormUI.publishError = '';
+    if (draftStep < 3) {
+      requestFormUI.errors = requestDraftErrors(draftStep);
+      if (draftStep === 1 && draft.title.trim().length > 80) requestFormUI.errors.title = 'العنوان يلزم ما يفوتش 80 حرف.';
+      if (draftStep === 1 && draft.description.trim().length > 500) requestFormUI.errors.description = 'التفاصيل يلزم ما يفوتوش 500 حرف.';
+      if (Object.keys(requestFormUI.errors).length) { renderCreate(); focusDraftError(); return; }
+      draftStep++; persistDraft(); renderCreate(); focusDraftHeading(); return;
+    }
+    for (const step of [1, 2]) {
+      const errors = requestDraftErrors(step);
+      if (Object.keys(errors).length) { draftStep = step; requestFormUI.errors = errors; renderCreate(); focusDraftError(); return; }
+    }
+    persistDraft();
+    if (!requireAuth('publish-request', route())) return;
+    const submitted = structuredClone(draft), context = { ...requestFormContext };
+    requestFormUI.submitting = true;
+    renderCreate();
+    try {
+      const token = await humanToken('post_request', document.getElementById('request-form'));
+      const [lat, lon] = submitted.coordinates;
+      const created = await call('POST', '/requests', {
+        category: submitted.category,
+        need: guessNeed(submitted.category, `${submitted.title} ${submitted.description}`),
+        urgency: URGENCY_TO[submitted.urgency] || 2,
+        title: submitted.title.trim().slice(0, 80),
+        description: submitted.description.trim().slice(0, 500) || null,
+        lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)),
+        turnstile_token: token
+      });
+      if (submitted.meeting.trim()) { meetings[created.id] = { text: submitted.meeting.trim(), sent: false }; writeJson(MEETINGS, meetings); }
+      setMine(created); rebuild();
+      delete requestDraftSlots[context.key];
+      writeRequestDraftSlots();
+      requestFormUI.submitting = false;
+      if (requestFormContext.key === context.key) {
+        requestFormContext = { key: null, editId: null };
+        requestFormUI.restored = false; requestFormUI.errors = {};
+        draft = newDraft(); draftStep = 1;
+      }
+      navigate(`active/${created.id}`);
+      toast('طلبك تنشر. الجيران القراب وصلهم تنبيه.');
+    } catch (error) {
+      requestFormUI.submitting = false;
+      requestFormUI.publishError = errorText(error);
+      if (/^#request\/new/.test(location.hash)) { renderCreate(); document.getElementById('form-error')?.scrollIntoView({ block: 'center', behavior: 'instant' }); }
+      else toast(requestFormUI.publishError);
+    }
+  };
+
+  // ---------------------------------------------------------------- request screens
+  const renderDetailBase = renderDetail;
+  renderDetail = function liveRenderDetail(id) {
+    if (!findRequest(id) && !live.full.has(id)) {
+      app.innerHTML = `<section class="page-view detail-view">${pageHeading('', '', 'nearby')}<div class="panel empty-state" role="status">${icon('loader-circle', 'form-spinner')}<p>نجيبو في الطلب…</p></div></section>`;
+      ensureFull(id);
+      return;
+    }
+    renderDetailBase(id);
+    ensureFull(id);
+    const r = findRequest(id);
+    if (r && !isMine(r) && r.status === 'open') {
+      const copy = document.querySelector('.detail-actions > p');
+      if (copy) copy.textContent = r.official ? 'كي تشارك، تولّي تشوف بلاصة الجمعية وتنجم تحكي معاهم.' : 'كي تقبل، تشوف البلاصة بالضبط وتنجم تحكي مع صاحب الطلب. ما تقبل كان إذا تنجم تمشي.';
+    }
+  };
+  const activeActionsBase = activeActions;
+  activeActions = function liveActiveActions(r) {
+    const s = statusOf(r), owner = r.owner === 'me', id = r.id;
+    if (owner && s === 'open') return `<p class="flow-waiting-line">${icon('bell')}الجيران القراب وصلهم تنبيه. كي يقبل حد يعاونك، تلقاه هنا.</p>`;
+    if (owner && s === 'accepted') return `<div class="flow-actions">${flowButton('complete', id, 'المعاونة وصلتني', 'primary', 'check-circle')}${flowButton('open-chat', id, 'نحلّ المحادثة', 'secondary', 'message-circle')}</div>`;
+    if (!owner && s === 'accepted') return `<div class="flow-actions">${flowButton('meeting', id, 'شوف البلاصة بالضبط', 'primary', 'navigation')}${flowButton('open-chat', id, 'نحلّ المحادثة', 'secondary', 'message-circle')}</div><p class="flow-waiting-line">${icon('clock')}كي تكمّل، صاحب الطلب يأكّد المعاونة.</p>`;
+    if (!owner && s === 'completed') return `<div class="flow-actions"><a class="btn primary" href="#nearby">نرجع للطلبات</a></div>`;
+    return activeActionsBase(r);
+  };
+  const renderActiveBase = renderActive;
+  renderActive = function liveRenderActive(id) {
+    for (const m of live.messages.get(id) || []) m.read = true;
+    if (!live.mine.has(id) && live.me) {
+      app.innerHTML = `<section class="page-view active-view">${pageHeading('', '', 'activity')}<div class="panel empty-state" role="status">${icon('loader-circle', 'form-spinner')}<p>نجيبو في التفاصيل…</p></div></section>`;
+      refreshMine().then(() => { if (route() === `active/${id}`) { if (live.mine.has(id)) render(); else navigate(`request/${id}`, { replace: true }); } });
+      return;
+    }
+    rebuild();
+    renderActiveBase(id);
+    const r = findRequest(id);
+    if (r && isMine(r)) {
+      watch(id);
+      if (['accepted', 'completed'].includes(statusOf(r))) ensureMessages(id);
+    }
+  };
+  const showMeetingPointBase = showMeetingPoint;
+  showMeetingPoint = async function liveShowMeetingPoint(id) {
+    showMeetingPointBase(id);
+    let r = findRequest(id);
+    if (!r?.navigation) {
+      try { const location = await call('GET', `/requests/${id}/location`); const view = live.mine.get(id); if (view) { view.exact = location.exact; view.navigation = location.navigation; rebuild(); r = findRequest(id); } } catch { return; }
+    }
+    const body = modalRoot.querySelector('.modal-body');
+    if (!body || !r?.navigation) return;
+    body.insertAdjacentHTML('beforeend', `<div class="flow-actions live-navigation"><a class="btn primary" href="${esc(r.navigation.google_maps)}" target="_blank" rel="noopener">${icon('navigation')}Google Maps</a><a class="btn secondary" href="${esc(r.navigation.waze)}" target="_blank" rel="noopener">${icon('external-link')}Waze</a></div>`);
+    body.querySelector('.field-hint')?.remove();
+  };
+
+  async function liveSend(id, text) {
+    const value = String(text || '').trim().slice(0, 1000);
+    if (!value) return;
+    if (!live.messages.has(id)) live.messages.set(id, []);
+    const list = live.messages.get(id);
+    const message = { id: `tmp${Date.now()}`, body: value, mine: true, created_at: new Date().toISOString(), pending: true, read: true };
+    list.push(message);
+    live.drafts.delete(id);
+    const input = document.getElementById('message-input');
+    if (input && input.dataset.flowChat === id) input.value = '';
+    rebuild(); refreshFlowMessages(id);
+    try {
+      const saved = await call('POST', `/requests/${id}/messages`, { body: value });
+      if (list.some(m => m !== message && m.id === saved.id)) list.splice(list.indexOf(message), 1);
+      else Object.assign(message, saved, { mine: true, pending: false });
+    } catch (error) {
+      message.pending = false; message.failed = true;
+      toast(error.code === 'not_allowed' ? 'المحادثة تسكّرت.' : 'المساج ما تبعثش. تنجم تعاود.');
+    }
+    rebuild(); refreshFlowMessages(id);
+  }
+  async function act(button, work, done) {
+    if (button) button.disabled = true;
+    try { const result = await work(); await done?.(result); }
+    catch (error) { toast(errorText(error)); }
+    finally { if (button?.isConnected) button.disabled = false; }
+  }
+
+  // ---------------------------------------------------------------- events (before the prototype's)
+  document.addEventListener('click', event => {
+    const target = event.target.closest('button,a[data-action]');
+    if (!target || target.disabled) return;
+    const stop = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+    const flow = target.dataset.flowAction, id = target.dataset.flowId;
+    if (target.dataset.authAction === 'logout') { stop(); logout(); return; }
+    if (target.dataset.liveAuth === 'change') { stop(); Object.assign(auth, { step: 'email', error: '' }); renderAuth(); return; }
+    if (target.dataset.action === 'locate') {
+      stop();
+      locate(point => {
+        if (!point) { toast('ما نجّمناش نحدّدو بلاصتك. اختار الحومة من الفوق.'); return; }
+        ui.area = 'My location'; mapCenter = point; mapZoom = 15;
+        map?.setView(point, 15);
+        refreshNearby(point).then(() => { if (route() === 'nearby') render(); });
+      });
+      return;
+    }
+    if (target.dataset.action === 'reset-demo' || target.dataset.action === 'scenarios') { stop(); return; }
+    if (!flow) return;
+    if (flow === 'offer') {
+      stop(); closeModal();
+      if (!requireAuth('contact-request', `request/${id}`)) return;
+      act(target, () => call('POST', `/requests/${id}/accept`), view => {
+        setMine(view); rebuild(); navigate(`active/${id}`);
+        toast('يعطيك الصحة! توا تنجم تشوف البلاصة وتحكي مع صاحب الطلب.');
+      }).then(() => { if (!live.mine.has(id)) { live.full.delete(id); ensureFull(id); } });
+      return;
+    }
+    const r = id && findRequest(id);
+    if (!r) return;
+    const s = statusOf(r), owner = r.owner === 'me';
+    if (flow === 'complete' && owner && s === 'accepted') {
+      stop();
+      openModal('المعاونة وصلتك؟', '<p>أكّد كان المعاونة اللي تستحقّها وفات. بعد التأكيد، الطلب يتسكّر وتنجم تقيّم اللي عاونك.</p>', '<button class="btn secondary" data-action="close-modal">مازالت</button>' + flowButton('confirm-complete', id, 'إي، وصلتني', 'primary', 'check-circle'));
+    } else if (flow === 'confirm-complete' && owner) {
+      stop();
+      act(target, () => call('POST', `/requests/${id}/confirm`, {}), view => { closeModal(); setMine(view); rebuild(); render(); openRating(id); });
+    } else if (flow === 'save-rating' && owner && s === 'completed') {
+      stop();
+      if (!rating) { document.getElementById('rating-error').textContent = 'اختار نجمة ولا اضغط «نعدّي».'; return; }
+      const comment = document.getElementById('rating-comment')?.value.trim().slice(0, 280) || null;
+      const helpers = (live.mine.get(id)?.helpers || []).map(h => h.nickname);
+      act(target, () => Promise.all(helpers.map(helper => call('POST', `/requests/${id}/rating`, { helper, stars: rating, comment }))), async () => {
+        closeModal(); await refreshMine(); render(); toast('التقييم تحفّظ. يعطيك الصحة.');
+      });
+    } else if (flow === 'confirm-cancel') {
+      stop();
+      act(target, () => call('POST', `/requests/${id}/${owner ? 'cancel' : 'withdraw'}`, {}), async view => {
+        closeModal();
+        if (owner) { setMine(view); rebuild(); render(); toast('طلبك تلغى.'); }
+        else { live.mine.delete(id); live.messages.delete(id); await refreshMine(); navigate('activity'); toast('انسحابك تحفّظ. الطلب رجع ظاهر للجيران.'); }
+      });
+    } else if (flow === 'renew' && owner) {
+      stop();
+      act(target, () => call('POST', `/requests/${id}/renew`, {}), view => { setMine(view); rebuild(); render(); toast('طلبك تجدّد.'); });
+    } else if (flow === 'quick-message') {
+      stop(); liveSend(id, target.dataset.flowText);
+    } else if (flow === 'retry-message') {
+      stop();
+      const list = live.messages.get(id) || [];
+      const failed = list.find(m => `m${m.id}` === target.dataset.flowMessage && m.failed);
+      if (failed) { list.splice(list.indexOf(failed), 1); liveSend(id, failed.body); }
+    }
+  }, true);
+  document.addEventListener('submit', event => {
+    if (event.target.id === 'live-auth-form') { event.preventDefault(); event.stopImmediatePropagation(); submitAuth(event.target); return; }
+    if (event.target.id === 'message-form') {
+      event.preventDefault(); event.stopImmediatePropagation();
+      liveSend(event.target.dataset.id, new FormData(event.target).get('message'));
+      return;
+    }
+    if (event.target.id === 'profile-form' && live.me) {
+      event.preventDefault(); event.stopImmediatePropagation();
+      const data = new FormData(event.target), nickname = String(data.get('nickname') || '').trim();
+      if (nickname.length < 2) { document.getElementById('profile-nickname')?.focus(); return; }
+      state.profile.bio = String(data.get('bio') || '').trim();
+      const button = event.target.querySelector('[type="submit"]') || document.querySelector('.modal-footer .btn.primary');
+      act(button, () => nickname === live.me.nickname ? live.me : call('PATCH', '/me', { nickname }), me => {
+        live.me = { ...live.me, ...me }; state.profile.nickname = live.me.nickname;
+        closeModal(); renderProfile(); toast('حسابك تبدّل.');
+      });
+    }
+  }, true);
+  document.addEventListener('input', event => {
+    const id = event.target.dataset?.flowChat;
+    if (id) live.drafts.set(id, event.target.value);
+  }, true);
+  document.addEventListener('change', event => {
+    if (event.target.dataset?.preference !== 'available' || !live.me) return;
+    const available = event.target.checked;
+    state.profile.available = available;
+    call('PUT', '/me/helper', { available }).then(() => toast('اختيارك تحفّظ.')).catch(error => { event.target.checked = !available; state.profile.available = !available; toast(errorText(error)); });
+    event.stopImmediatePropagation();
+  }, true);
+
+  const renderProfileBase = renderProfile;
+  renderProfile = function liveRenderProfile() {
+    renderProfileBase();
+    if (!live.me?.is_admin) return;
+    document.querySelector('.profile-view .side-column')?.insertAdjacentHTML('afterbegin', `<div class="panel"><h2 class="panel-heading">الإدارة</h2><p>تابع الطلبات، الجمعيات والتقارير في لوحة الإدارة.</p><a class="btn secondary full" href="/admin/">${icon('settings')}لوحة الإدارة</a></div>`);
+  };
+
+  // ---------------------------------------------------------------- start
+  async function start() {
+    state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...state.profile, confirmed: 0 } };
+    const remembered = readJson('faz3a-live-place-v1', null);
+    if (remembered && Array.isArray(remembered.point)) { AREAS['My location'] = remembered.point; ui.area = 'My location'; mapCenter = remembered.point; }
+    app.innerHTML = `<section class="page-view"><div class="panel empty-state live-boot" role="status">${icon('loader-circle', 'form-spinner')}<h2>فزعة تتحلّ…</h2><p>أوّل مرّة تنجم تاخو دقيقة، السيرفور يفيق.</p></div></section>`;
+    try { await loadMe(); } catch { /* Signed out until the API answers. */ }
+    try { await loadMine(); } catch { /* Shown as empty; refreshed later. */ }
+    try { await loadPins(mapCenter); demo.nearby = 'normal'; } catch { demo.nearby = 'error'; }
+    rebuild();
+    if (!hasRequestDraftContent(draft)) draft = newDraft();
+    connectSocket();
+    render();
+    navigator.permissions?.query({ name: 'geolocation' }).then(status => {
+      if (status.state !== 'granted' || ui.area === 'My location') return;
+      locate(point => {
+        if (!point) return;
+        ui.area = 'My location'; mapCenter = point;
+        refreshNearby(point).then(() => { if (route() === 'nearby') render(); });
+      });
+    }).catch(() => {});
+  }
+  // Remember the chosen place between visits.
+  setInterval(() => { if (ui.area === 'My location' && AREAS['My location']) writeJson('faz3a-live-place-v1', { point: AREAS['My location'] }); }, 5000);
+  setInterval(() => { if (!live.socket && document.visibilityState === 'visible') refreshMine().then(() => scheduleRebuild(route().split('/')[1])); }, 60000);
+  start();
+})();

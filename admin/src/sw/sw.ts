@@ -9,8 +9,9 @@ declare const self: ServiceWorkerGlobalScope & {
 }
 
 const API = import.meta.env.VITE_API_BASE ?? '/api'
-const ICON = '/icons/icon-192.png'
-const BADGE = '/icons/badge-96.png'
+const BASE = import.meta.env.BASE_URL
+const ICON = `${BASE}icons/icon-192.png`
+const BADGE = `${BASE}icons/badge-96.png`
 const CATEGORY: Record<string, string> = {
   transport: 'Transport',
   medical: 'Medical',
@@ -22,14 +23,14 @@ precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 
 registerRoute(
-  ({ url, sameOrigin }) => sameOrigin && /^\/assets\/(MapCanvas|maplibre-gl-worker)-[\w-]+\.(m?js|css)$/.test(url.pathname),
+  ({ url, sameOrigin }) => sameOrigin && /\/assets\/(MapCanvas|maplibre-gl-worker)-[\w-]+\.(m?js|css)$/.test(url.pathname),
   new CacheFirst({
     cacheName: 'faz3a-map',
     plugins: [new ExpirationPlugin({ maxEntries: 6, purgeOnQuotaError: true })],
   }),
 )
 if (import.meta.env.PROD) {
-  registerRoute(new NavigationRoute(createHandlerBoundToURL('/index.html'), { denylist: [/^\/api\//] }))
+  registerRoute(new NavigationRoute(createHandlerBoundToURL(`${BASE}index.html`), { allowlist: [new RegExp(`^${BASE}`)], denylist: [/^\/api\//] }))
 }
 
 self.addEventListener('install', () => void self.skipWaiting())
@@ -108,7 +109,7 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const push = event.notification.data as Push | undefined
   if (!push) return
-  const url = `/r/${push.request_id}`
+  const url = `${BASE}r/${push.request_id}`
   event.waitUntil(
     (async () => {
       if (push.type === 'alert') await ack(push, 'opened')

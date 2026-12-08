@@ -300,4 +300,5 @@ initOfferState();
 initOfferFlowState();
 initOfferDraftState();
 updateKeyboardLayout();
-render();
+// With the real backend (live.js), the first render waits for the session and the data.
+if (!window.FAZ3A_CONFIG?.live) render();

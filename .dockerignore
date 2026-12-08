@@ -16,4 +16,7 @@ api/evals
 loadtest
 presentation
 docs
-web
+web/README.md
+web/START_HERE.txt
+web/vercel.json
+web/config.js
