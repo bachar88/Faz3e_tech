@@ -31,6 +31,7 @@ from app.observability.snapshot import MetricsTicker
 from app.observability.timing import ServerTimingMiddleware, install_db_timing
 from app.openapi import install_openapi
 from app.push.dispatch import Dispatcher
+from app.push.keys import ensure_vapid_keys
 from app.push.notify import Notifier
 from app.push.sender import WebPushSender
 from app.push.sim import SimulatedSink
@@ -89,6 +90,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         labeler = app.state.labeler = AreaLabeler(
             app.state.sessionmaker, hub, Nominatim(http, settings.nominatim_user_agent)
         )
+        await ensure_vapid_keys(app.state.sessionmaker, settings)
         sender = WebPushSender(
             settings.vapid_public_key, settings.vapid_private_key, settings.vapid_subject
         )
