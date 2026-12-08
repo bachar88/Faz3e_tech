@@ -54,6 +54,10 @@ async def _existing(db: AsyncSession, *, email: str | None, google_sub: str | No
     return None
 
 
+async def user_by_email(db: AsyncSession, email: str) -> User | None:
+    return await _existing(db, email=email, google_sub=None)
+
+
 async def user_for_email(db: AsyncSession, email: str) -> User:
     existing = await _existing(db, email=email, google_sub=None)
     return existing or await create_user(db, email=email)
@@ -99,6 +103,7 @@ async def load_me(db: AsyncSession, user: User) -> Me:
         id=user.id,
         nickname=user.nickname,
         email=user.email,
+        has_password=user.password_hash is not None,
         is_admin=user.is_admin,
         trust_level=user.trust_level,
         confirmed_helps=user.confirmed_helps,

@@ -26,3 +26,6 @@ body.live-mode a[href="#offer/new"] { display: none !important; }
 .live-report { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--text-muted, #A9BBB8); font-size: .875rem; }
 .live-report .icon { width: 16px; height: 16px; }
 .live-reasons { display: grid; gap: 4px; margin-bottom: 12px; }
+.live-auth-links { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; }
+.live-password .panel-heading { display: flex; align-items: center; gap: 8px; }
+.live-password form { margin-top: 10px; }

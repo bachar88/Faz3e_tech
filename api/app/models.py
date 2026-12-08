@@ -46,6 +46,7 @@ class User(Base):
     nickname: Mapped[str] = mapped_column(CITEXT, unique=True)
     email: Mapped[str | None] = mapped_column(CITEXT, unique=True)
     google_sub: Mapped[str | None] = mapped_column(unique=True)
+    password_hash: Mapped[str | None] = mapped_column()
     is_admin: Mapped[bool] = mapped_column(server_default=false())
     is_simulated: Mapped[bool] = mapped_column(server_default=false())
     trust_level: Mapped[int] = mapped_column(SmallInteger, server_default=text("1"))

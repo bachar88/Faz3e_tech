@@ -59,6 +59,8 @@ ErrorCode = Literal[
     "turnstile_failed",
     "code_invalid",
     "code_expired",
+    "email_taken",
+    "bad_credentials",
     "ai_unavailable",
     "internal_error",
     "http_error",

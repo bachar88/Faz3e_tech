@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
+from app.auth import passwords
 from app.auth.accounts import load_me
 from app.auth.deps import CurrentUser, Db, get_current_user
 from app.domain.privacy import round_distance_km
@@ -15,6 +16,7 @@ from app.schemas.users import (
     HelperPatch,
     Me,
     MePatch,
+    PasswordSet,
     PositionPut,
     PushSubscriptionIn,
     PushUnsubscribe,
@@ -48,6 +50,22 @@ async def patch_me(body: MePatch, user: CurrentUser, db: Db) -> Me:
             raise ApiError(409, "nickname_taken") from exc
         await db.refresh(user)
     return await load_me(db, user)
+
+
+@router.put(
+    "/password",
+    status_code=204,
+    summary="Set or change my password",
+    responses=errors(401, 422),
+)
+async def put_password(body: PasswordSet, user: CurrentUser, db: Db) -> None:
+    if user.password_hash is not None and not await passwords.verify_async(
+        body.current_password or "", user.password_hash
+    ):
+        raise ApiError(401, "bad_credentials", "The current password isn't right.")
+    hashed = await passwords.hash_async(body.password)
+    await db.execute(update(User).where(User.id == user.id).values(password_hash=hashed))
+    await db.commit()
 
 
 @router.put("/helper", summary="Helper settings: available, skills, radius", responses=errors(422))
