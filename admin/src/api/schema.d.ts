@@ -123,6 +123,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create an account with an email and a password */
+        post: operations["auth_password_register"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in with an email and a password */
+        post: operations["auth_password_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -156,6 +190,23 @@ export interface paths {
         head?: never;
         /** Change my nickname */
         patch: operations["patch_me"];
+        trace?: never;
+    };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set or change my password */
+        put: operations["put_password"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/me/helper": {
@@ -1229,7 +1280,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "not_authenticated" | "forbidden" | "cannot_accept_own" | "not_found" | "method_not_allowed" | "validation_error" | "request_taken" | "already_accepted" | "not_allowed" | "too_many_open_requests" | "renew_limit" | "nickname_taken" | "rate_limited" | "turnstile_failed" | "code_invalid" | "code_expired" | "ai_unavailable" | "internal_error" | "http_error";
+            code: "not_authenticated" | "forbidden" | "cannot_accept_own" | "not_found" | "method_not_allowed" | "validation_error" | "request_taken" | "already_accepted" | "not_allowed" | "too_many_open_requests" | "renew_limit" | "nickname_taken" | "rate_limited" | "turnstile_failed" | "code_invalid" | "code_expired" | "email_taken" | "bad_credentials" | "ai_unavailable" | "internal_error" | "http_error";
             /**
              * Message
              * @description Plain words for the person: what happened, what to do.
@@ -1368,6 +1419,11 @@ export interface components {
             nickname: string;
             /** Email */
             email: string | null;
+            /**
+             * Has Password
+             * @default false
+             */
+            has_password: boolean;
             /** Is Admin */
             is_admin: boolean;
             /** Trust Level */
@@ -1661,6 +1717,29 @@ export interface components {
             city: string;
             /** Verified */
             verified: boolean;
+        };
+        /** PasswordLogin */
+        PasswordLogin: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+        };
+        /** PasswordRegister */
+        PasswordRegister: {
+            /** Email */
+            email: string;
+            /** Password */
+            password: string;
+            /** Turnstile Token */
+            turnstile_token: string;
+        };
+        /** PasswordSet */
+        PasswordSet: {
+            /** Password */
+            password: string;
+            /** Current Password */
+            current_password?: string | null;
         };
         /** PinCollection */
         PinCollection: {
@@ -2830,6 +2909,117 @@ export interface operations {
             };
         };
     };
+    auth_password_register: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordRegister"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Bad request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Conflict with the request's current state */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_password_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordLogin"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     auth_logout: {
         parameters: {
             query?: never;
@@ -2937,6 +3127,55 @@ export interface operations {
             };
             /** @description Conflict with the request's current state */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    put_password: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Not allowed for you */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

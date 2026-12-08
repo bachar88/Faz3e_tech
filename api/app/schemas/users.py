@@ -43,6 +43,7 @@ class Me(BaseModel):
     id: UUID
     nickname: str
     email: str | None
+    has_password: bool = False
     is_admin: bool
     trust_level: TrustLevel
     confirmed_helps: int
@@ -96,6 +97,25 @@ class GoogleSignIn(Input):
 class EmailStart(Input):
     email: Email
     turnstile_token: Annotated[str, Field(min_length=1, max_length=2048)]
+
+
+Password = Annotated[str, Field(min_length=8, max_length=128)]
+
+
+class PasswordRegister(Input):
+    email: Email
+    password: Password
+    turnstile_token: Annotated[str, Field(min_length=1, max_length=2048)]
+
+
+class PasswordLogin(Input):
+    email: Email
+    password: Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class PasswordSet(Input):
+    password: Password
+    current_password: Annotated[str, Field(max_length=128)] | None = None
 
 
 class EmailVerify(Input):

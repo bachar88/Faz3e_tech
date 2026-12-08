@@ -52,6 +52,8 @@
     turnstile_failed: 'التثبّت اللي إنت موش روبو ما نجحش. عاود جرّب.',
     code_invalid: 'الكود غالط. ثبّت فيه وعاود.',
     code_expired: 'الكود وفى وقتو. اطلب كود جديد.',
+    email_taken: 'الإيميل هذا عندو حساب. ادخل بكلمة السر، ولا بكود في الإيميل كان نسيتها.',
+    bad_credentials: 'الإيميل ولا كلمة السر غالطين.',
     validation_error: 'فمّا معلومة موش صحيحة. ثبّت وعاود.'
   };
   const errorText = error => ERRORS[error?.code] || 'صار مشكل. جرّب مرّة أخرى.';
@@ -429,27 +431,53 @@
   };
 
   // ---------------------------------------------------------------- sign in
-  const auth = { step: 'email', email: '', busy: false, error: '' };
+  // Email + password by default; the emailed code stays as a fallback ("forgot password").
+  const auth = { step: 'password', email: '', busy: false, error: '' };
+  const onAuthRoute = () => route() === 'auth/login' || route() === 'auth/signup';
   renderAuth = function liveRenderAuth() {
     if (isSignedIn()) { navigate(authSafeRoute(authContext.returnRoute), { replace: true }); return; }
     const context = authContextMessage();
-    const code = auth.step === 'code';
+    const signup = route() === 'auth/signup';
+    const step = auth.step, code = step === 'code', password = step === 'password';
+    const busyLabel = `${icon('loader-circle', 'form-spinner')}استنّى شوية…`;
+    const emailField = `<div class="form-field"><label for="live-email">الإيميل</label><input id="live-email" name="email" type="email" dir="ltr" autocomplete="email" value="${esc(auth.email)}" placeholder="nom@exemple.com" required>${signup ? '<span class="field-hint">ما يظهر لحد. الناس تشوف كان اسمك المستعار.</span>' : ''}</div>`;
+    let title, intro, fields, submit, links;
+    if (password) {
+      title = signup ? 'اعمل حساب' : 'ادخل لحسابك';
+      intro = signup ? 'إيميل وكلمة سر، و تبدا تعاون ولا تطلب معاونة.' : 'بالإيميل وكلمة السر متاعك.';
+      fields = emailField + `<div class="form-field"><label for="live-password">كلمة السر</label><input id="live-password" name="password" type="password" dir="ltr" autocomplete="${signup ? 'new-password' : 'current-password'}" minlength="${signup ? 8 : 1}" maxlength="128" required>${signup ? '<span class="field-hint">8 حروف على الأقل.</span>' : ''}</div>`;
+      submit = signup ? 'نعمل الحساب' : 'ندخل';
+      links = (signup
+        ? '<button class="text-button" type="button" data-live-auth="mode-login">عندك حساب؟ ادخل</button>'
+        : '<button class="text-button" type="button" data-live-auth="mode-signup">ما عندكش حساب؟ اعمل حساب</button>')
+        + '<button class="text-button" type="button" data-live-auth="code-mode">نسيت كلمة السر؟ ادخل بكود في الإيميل</button>';
+    } else if (code) {
+      title = 'ادخل لحسابك';
+      intro = `بعثنالك كود فيه 6 أرقام لـ <bdi dir="ltr">${esc(auth.email)}</bdi>.`;
+      fields = `<div class="form-field"><label for="live-code">الكود</label><input id="live-code" name="code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" required></div>`;
+      submit = 'ندخل';
+      links = '<button class="text-button" type="button" data-live-auth="change">نبدّل الإيميل ولا نعاود نبعث الكود</button><button class="text-button" type="button" data-live-auth="password-mode">نرجع لكلمة السر</button>';
+    } else {
+      title = 'ادخل بكود';
+      intro = 'نبعثولك كود بالإيميل. بعد ما تدخل، تنجم تحط كلمة سر من «حسابي».';
+      fields = emailField;
+      submit = 'ابعثلي الكود';
+      links = '<button class="text-button" type="button" data-live-auth="password-mode">نرجع لكلمة السر</button>';
+    }
     app.innerHTML = `<section class="page-view auth-view"><div class="auth-container">
       <button class="back-button auth-back" type="button" data-auth-action="back">${icon('chevron-left')}نرجع</button>
-      <div class="auth-heading"><span class="auth-emblem" aria-hidden="true">${icon(code ? 'mail' : 'user')}</span><h1 id="auth-title">ادخل لحسابك</h1><p>${code ? `بعثنالك كود فيه 6 أرقام لـ <bdi dir="ltr">${esc(auth.email)}</bdi>.` : 'نبعثولك كود بالإيميل. كان ما عندكش حساب، يتعمل وحدو.'}</p></div>
+      <div class="auth-heading"><span class="auth-emblem" aria-hidden="true">${icon(password ? 'user' : 'mail')}</span><h1 id="auth-title">${title}</h1><p>${intro}</p></div>
       ${context ? `<p class="auth-context">${icon('info')}<span>${context}</span></p>` : ''}
-      ${!code && CONFIG.googleClientId ? '<div id="live-google" class="live-google"></div><p class="live-or"><span>ولا</span></p>' : ''}
+      ${password && CONFIG.googleClientId ? '<div id="live-google" class="live-google"></div><p class="live-or"><span>ولا</span></p>' : ''}
       <form id="live-auth-form" class="panel auth-form" novalidate aria-labelledby="auth-title" aria-busy="${auth.busy}">
-        ${code
-          ? `<div class="form-field"><label for="live-code">الكود</label><input id="live-code" name="code" type="text" dir="ltr" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" required></div>`
-          : `<div class="form-field"><label for="live-email">الإيميل</label><input id="live-email" name="email" type="email" dir="ltr" autocomplete="email" value="${esc(auth.email)}" placeholder="nom@exemple.com" required><span class="field-hint">ما يظهر لحد. الناس تشوف كان اسمك المستعار.</span></div>`}
+        ${fields}
         <p id="auth-submit-error" class="auth-submit-error" role="alert" ${auth.error ? '' : 'hidden'}>${esc(auth.error)}</p>
-        <button class="btn primary full auth-submit" type="submit" ${auth.busy ? 'disabled' : ''}>${auth.busy ? `${icon('loader-circle', 'form-spinner')}استنّى شوية…` : code ? 'ندخل' : 'ابعثلي الكود'}</button>
-        ${code ? '<button class="text-button" type="button" data-live-auth="change">نبدّل الإيميل ولا نعاود نبعث الكود</button>' : ''}
+        <button class="btn primary full auth-submit" type="submit" ${auth.busy ? 'disabled' : ''}>${auth.busy ? busyLabel : submit}</button>
+        <div class="live-auth-links">${links}</div>
       </form>
       <button class="btn ghost full auth-guest-button" type="button" data-auth-action="back">نكمّل من غير حساب</button>
     </div></section>`;
-    if (!code && CONFIG.googleClientId) mountGoogle();
+    if (password && CONFIG.googleClientId) mountGoogle();
     requestAnimationFrame(() => document.getElementById(code ? 'live-code' : 'live-email')?.focus({ preventScroll: true }));
   };
   function mountGoogle() {
@@ -476,7 +504,7 @@
       await refreshMine();
       adoptHelper(); syncHelper();
       reconnectSocket();
-      Object.assign(auth, { step: 'email', busy: false, error: '' });
+      Object.assign(auth, { step: 'password', busy: false, error: '' });
       const destination = authSafeRoute(authContext.returnRoute);
       try { sessionStorage.removeItem(AUTH_RETURN_STORE); } catch { /* Nothing stored. */ }
       navigate(destination, { replace: true });
@@ -494,6 +522,21 @@
   }
   async function submitAuth(form) {
     if (auth.busy) return;
+    if (auth.step === 'password') {
+      const signup = route() === 'auth/signup';
+      const email = form.elements.email.value.trim(), password = form.elements.password.value;
+      auth.email = email;
+      if (!/^\S+@\S+\.\S+$/.test(email)) { auth.error = 'اكتب إيميل صحيح.'; renderAuth(); return; }
+      if (signup && password.length < 8) { auth.error = 'كلمة السر لازم فيها 8 حروف على الأقل.'; renderAuth(); return; }
+      if (!password) { auth.error = 'اكتب كلمة السر.'; renderAuth(); return; }
+      if (!signup) { signedIn(call('POST', '/auth/password/login', { email, password })); return; }
+      auth.busy = true; auth.error = ''; renderAuth();
+      let token;
+      try { token = await humanToken('password_register', document.getElementById('live-auth-form')); }
+      catch (error) { auth.busy = false; auth.error = errorText(error); if (onAuthRoute()) renderAuth(); return; }
+      signedIn(call('POST', '/auth/password/register', { email, password, turnstile_token: token }));
+      return;
+    }
     if (auth.step === 'email') {
       const email = form.elements.email.value.trim();
       if (!/^\S+@\S+\.\S+$/.test(email)) { auth.error = 'اكتب إيميل صحيح.'; renderAuth(); return; }
@@ -504,17 +547,18 @@
         auth.step = 'code';
       } catch (error) { auth.error = errorText(error); }
       auth.busy = false;
-      if (route() === 'auth/login' || route() === 'auth/signup') renderAuth();
+      if (onAuthRoute()) renderAuth();
       return;
     }
-    // Pasted codes can carry spaces or other text; Arabic keyboards type \u0660-\u0669.
+    // Pasted codes can carry spaces or other text; Arabic keyboards type ٠-٩.
     const code = form.elements.code.value
-      .replace(/[\u0660-\u0669]/g, c => String(c.charCodeAt(0) - 0x0660))
-      .replace(/[\u06F0-\u06F9]/g, c => String(c.charCodeAt(0) - 0x06F0))
+      .replace(/[٠-٩]/g, c => String(c.charCodeAt(0) - 0x0660))
+      .replace(/[۰-۹]/g, c => String(c.charCodeAt(0) - 0x06F0))
       .replace(/\D/g, '');
     if (!/^\d{6}$/.test(code)) { auth.error = 'الكود فيه 6 أرقام.'; renderAuth(); return; }
     signedIn(call('POST', '/auth/email/verify', { email: auth.email, code }));
   }
+  function captureEmail() { const field = document.getElementById('live-email'); if (field) auth.email = field.value.trim(); }
   async function logout() {
     try { await call('POST', '/auth/logout'); } catch { /* The cookie may already be gone. */ }
     live.me = null; live.mine.clear(); live.messages.clear();
@@ -770,7 +814,10 @@
     const stop = () => { event.preventDefault(); event.stopImmediatePropagation(); };
     const flow = target.dataset.flowAction, id = target.dataset.flowId;
     if (target.dataset.authAction === 'logout') { stop(); logout(); return; }
-    if (target.dataset.liveAuth === 'change') { stop(); Object.assign(auth, { step: 'email', error: '' }); renderAuth(); return; }
+    const liveAuth = target.dataset.liveAuth;
+    if (liveAuth === 'change' || liveAuth === 'code-mode') { stop(); captureEmail(); Object.assign(auth, { step: 'email', error: '' }); renderAuth(); return; }
+    if (liveAuth === 'password-mode') { stop(); Object.assign(auth, { step: 'password', error: '' }); renderAuth(); return; }
+    if (liveAuth === 'mode-login' || liveAuth === 'mode-signup') { stop(); captureEmail(); auth.error = ''; navigate(liveAuth === 'mode-signup' ? 'auth/signup' : 'auth/login', { replace: true }); return; }
     if (target.dataset.action === 'locate') {
       stop();
       locate(point => {
@@ -862,9 +909,27 @@
   const renderProfileBase = renderProfile;
   renderProfile = function liveRenderProfile() {
     renderProfileBase();
+    if (live.me) {
+      const has = live.me.has_password;
+      document.querySelector('.profile-view .side-column')?.insertAdjacentHTML('beforeend', `<div class="panel live-password"><h2 class="panel-heading">${icon('lock')}كلمة السر</h2><p class="text-muted">${has ? 'بدّل كلمة السر متاع حسابك.' : 'حط كلمة سر باش تدخل بالإيميل وكلمة السر من غير كود.'}</p><form id="live-password-form" novalidate>${has ? '<div class="form-field"><label for="live-current-password">كلمة السر الحالية</label><input id="live-current-password" name="current" type="password" dir="ltr" autocomplete="current-password" maxlength="128" required></div>' : ''}<div class="form-field"><label for="live-new-password">كلمة السر الجديدة</label><input id="live-new-password" name="password" type="password" dir="ltr" autocomplete="new-password" minlength="8" maxlength="128" required><span class="field-hint">8 حروف على الأقل.</span></div><button class="btn secondary full" type="submit">${has ? 'نبدّل كلمة السر' : 'نحفظ كلمة السر'}</button></form></div>`);
+    }
     if (!live.me?.is_admin) return;
     document.querySelector('.profile-view .side-column')?.insertAdjacentHTML('afterbegin', `<div class="panel"><h2 class="panel-heading">الإدارة</h2><p>تابع الطلبات، الجمعيات والتقارير في لوحة الإدارة.</p><a class="btn secondary full" href="/admin/">${icon('settings')}لوحة الإدارة</a></div>`);
   };
+
+  document.addEventListener('submit', event => {
+    if (event.target.id !== 'live-password-form') return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    const form = event.target, password = form.elements.password.value;
+    if (password.length < 8) { toast('كلمة السر لازم فيها 8 حروف على الأقل.'); return; }
+    const body = { password };
+    if (form.elements.current) body.current_password = form.elements.current.value;
+    act(form.querySelector('button[type="submit"]'), () => call('PUT', '/me/password', body), async () => {
+      live.me = await call('GET', '/me').catch(() => ({ ...live.me, has_password: true }));
+      toast('كلمة السر تحفظت. تنجم تدخل بيها من توّا.');
+      if (route() === 'profile') render();
+    });
+  }, true);
 
   // ---------------------------------------------------------------- helper presence (alerts)
   // The routing alerts helpers by help zone or last-seen position, skills and trust. The

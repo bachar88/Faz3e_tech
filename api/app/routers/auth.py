@@ -1,13 +1,26 @@
 from fastapi import APIRouter, Request, Response
 
-from app.auth import email_codes
-from app.auth.accounts import load_me, user_for_email, user_for_google
+from app.auth import email_codes, passwords
+from app.auth.accounts import create_user, load_me, user_by_email, user_for_email, user_for_google
 from app.auth.deps import AppSettings, CurrentUser, Db, Google, Limiter, Mail, Turnstile, client_ip
 from app.auth.sessions import COOKIE, clear_cookie, end_session, set_cookie, start_session
 from app.auth.turnstile import require_human
-from app.limits import EMAIL_START_PER_EMAIL, EMAIL_START_PER_IP
+from app.errors import ApiError
+from app.limits import (
+    EMAIL_START_PER_EMAIL,
+    EMAIL_START_PER_IP,
+    SIGNIN_PER_EMAIL,
+    SIGNIN_PER_IP,
+)
 from app.openapi import errors
-from app.schemas.users import EmailStart, EmailVerify, GoogleSignIn, Me
+from app.schemas.users import (
+    EmailStart,
+    EmailVerify,
+    GoogleSignIn,
+    Me,
+    PasswordLogin,
+    PasswordRegister,
+)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -55,6 +68,59 @@ async def auth_email_verify(
 ) -> Me:
     await email_codes.check_code(db, body.email, body.code, settings.session_secret)
     user = await user_for_email(db, body.email)
+    token = await start_session(db, user.id)
+    await db.commit()
+    set_cookie(response, token, settings)
+    return await load_me(db, user)
+
+
+@router.post(
+    "/password/register",
+    status_code=201,
+    summary="Create an account with an email and a password",
+    responses=errors(400, 409, 422, 429),
+)
+async def auth_password_register(
+    body: PasswordRegister,
+    request: Request,
+    response: Response,
+    db: Db,
+    limiter: Limiter,
+    turnstile: Turnstile,
+    settings: AppSettings,
+) -> Me:
+    ip = client_ip(request)
+    await limiter.hit(SIGNIN_PER_IP, "password_ip", ip)
+    await require_human(turnstile, body.turnstile_token, ip)
+    if await user_by_email(db, body.email) is not None:
+        raise ApiError(409, "email_taken")
+    user = await create_user(db, email=body.email)
+    user.password_hash = await passwords.hash_async(body.password)
+    token = await start_session(db, user.id)
+    await db.commit()
+    set_cookie(response, token, settings)
+    return await load_me(db, user)
+
+
+@router.post(
+    "/password/login",
+    summary="Sign in with an email and a password",
+    responses=errors(401, 422, 429),
+)
+async def auth_password_login(
+    body: PasswordLogin,
+    request: Request,
+    response: Response,
+    db: Db,
+    limiter: Limiter,
+    settings: AppSettings,
+) -> Me:
+    await limiter.hit(SIGNIN_PER_IP, "password_ip", client_ip(request))
+    await limiter.hit(SIGNIN_PER_EMAIL, "password_email", body.email)
+    user = await user_by_email(db, body.email)
+    stored = user.password_hash if user is not None else None
+    if not await passwords.verify_async(body.password, stored) or user is None:
+        raise ApiError(401, "bad_credentials")
     token = await start_session(db, user.id)
     await db.commit()
     set_cookie(response, token, settings)

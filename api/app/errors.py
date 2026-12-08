@@ -25,6 +25,8 @@ MESSAGES: dict[str, str] = {
     "turnstile_failed": "The bot check failed. Reload the page and try again.",
     "code_invalid": "That code isn't right. Check the email and try again.",
     "code_expired": "That code has expired. Ask for a new one.",
+    "email_taken": "This email already has an account. Sign in instead.",
+    "bad_credentials": "Wrong email or password.",
     "ai_unavailable": "The AI assistant isn't available right now. Pick the category below.",
     "internal_error": "Something went wrong on our side. Try again in a moment.",
 }

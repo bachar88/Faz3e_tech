@@ -11,6 +11,8 @@ from app.errors import ApiError
 
 EMAIL_START_PER_EMAIL: Final = "5/hour"
 EMAIL_START_PER_IP: Final = "20/hour"
+SIGNIN_PER_EMAIL: Final = "10/hour"
+SIGNIN_PER_IP: Final = "40/hour"
 REQUESTS_PER_DAY: Final = "5/day"
 ACCEPTS_PER_HOUR: Final = "30/hour"
 MESSAGES_PER_MINUTE: Final = "30/minute"
