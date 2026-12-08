@@ -34,6 +34,8 @@ class Settings(BaseSettings):
     cors_origins: Annotated[list[str], NoDecode] = ["http://localhost:5173"]
     google_client_id: str = ""
     resend_api_key: str = ""
+    # Brevo sends from one verified address (no DNS needed); used instead of Resend when set.
+    brevo_api_key: str = ""
     email_from: str = "Faz3a <no-reply@localhost>"
     turnstile_secret: str = TURNSTILE_TEST_SECRET
     ai_provider: Literal["cloudflare", "groq"] = "cloudflare"
@@ -76,8 +78,11 @@ class Settings(BaseSettings):
                 ("1x0000", "2x0000", "3x0000")
             ):
                 raise ValueError("TURNSTILE_SECRET must be a real secret in prod, not a test key")
-            if not self.resend_api_key:
-                raise ValueError("RESEND_API_KEY is required in prod: email codes are never logged")
+            if not (self.resend_api_key or self.brevo_api_key):
+                raise ValueError(
+                    "RESEND_API_KEY or BREVO_API_KEY is required in prod: "
+                    "email codes are never logged"
+                )
         return self
 
     @property
