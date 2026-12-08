@@ -1,3 +1,4 @@
+import os
 from collections.abc import AsyncIterator
 
 from fastapi import Request
@@ -10,8 +11,9 @@ from sqlalchemy.ext.asyncio import (
 
 from app.config import Settings
 
-POOL_SIZE = 10
-POOL_OVERFLOW = 10
+# Small hosted databases (Supabase free pooler) allow few connections: lower these there.
+POOL_SIZE = int(os.environ.get("DB_POOL_SIZE", "10"))
+POOL_OVERFLOW = int(os.environ.get("DB_POOL_OVERFLOW", "10"))
 POOL_MAX = POOL_SIZE + POOL_OVERFLOW
 
 

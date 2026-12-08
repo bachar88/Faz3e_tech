@@ -1,0 +1,51 @@
+# Render Blueprint: Dashboard > New > Blueprint, pick this repository.
+# The free plan sleeps after 15 minutes without visits; the first visit then takes about a minute.
+services:
+  - type: web
+    name: faz3a
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./infra/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/healthz
+    autoDeploy: true
+    envVars:
+      - key: FAZ3A_ENV
+        value: prod
+      - key: DATABASE_URL # Supabase > Connect > Session pooler, with postgresql+asyncpg://
+        sync: false
+      - key: DB_POOL_SIZE
+        value: "4"
+      - key: DB_POOL_OVERFLOW
+        value: "4"
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: CORS_ORIGINS # https://<service>.onrender.com
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM # onboarding@resend.dev works until a domain is verified
+        value: Faz3a <onboarding@resend.dev>
+      - key: TURNSTILE_SECRET
+        sync: false
+      - key: VITE_TURNSTILE_SITEKEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: VITE_GOOGLE_CLIENT_ID
+        sync: false
+      - key: AI_PROVIDER
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: VAPID_SUBJECT # https://<service>.onrender.com
+        sync: false
+      - key: NOMINATIM_USER_AGENT
+        value: Faz3a/0.1 (+https://github.com/bachar88/Faz3e_tech)
