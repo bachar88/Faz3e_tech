@@ -414,6 +414,8 @@
     const { nickname, confirmed, verification, verifyInfo, ...kept } = state.profile;
     writeJson(PROFILE, kept);
     updateNavigation();
+    clearTimeout(save.timer);
+    save.timer = setTimeout(() => syncHelper(), 800);
   };
   nearbyModeLinks = () => '';
   flowDemoControls = () => '';
@@ -472,6 +474,7 @@
       try { sessionStorage.setItem(AUTH_SESSION_STORE, 'true'); } catch { /* Memory only. */ }
       await loadMe();
       await refreshMine();
+      adoptHelper(); syncHelper();
       reconnectSocket();
       Object.assign(auth, { step: 'email', busy: false, error: '' });
       const destination = authSafeRoute(authContext.returnRoute);
@@ -651,7 +654,7 @@
       const [lat, lon] = submitted.coordinates;
       const created = await call('POST', '/requests', {
         category: submitted.category,
-        need: guessNeed(submitted.category, `${submitted.title} ${submitted.description}`),
+        need: live.aiNeed?.category === submitted.category ? live.aiNeed.need : guessNeed(submitted.category, `${submitted.title} ${submitted.description}`),
         urgency: URGENCY_TO[submitted.urgency] || 2,
         title: submitted.title.trim().slice(0, 80),
         description: submitted.description.trim().slice(0, 500) || null,
@@ -863,6 +866,165 @@
     document.querySelector('.profile-view .side-column')?.insertAdjacentHTML('afterbegin', `<div class="panel"><h2 class="panel-heading">الإدارة</h2><p>تابع الطلبات، الجمعيات والتقارير في لوحة الإدارة.</p><a class="btn secondary full" href="/admin/">${icon('settings')}لوحة الإدارة</a></div>`);
   };
 
+  // ---------------------------------------------------------------- helper presence (alerts)
+  // The routing alerts helpers by help zone or last-seen position, skills and trust. The
+  // profile's interests become API skills; the chosen place becomes a help zone.
+  const SKILL_OF = { Transport: 'has_car', Medical: 'first_aid', Essentials: 'can_deliver', Energy: 'electrician' };
+  const INTEREST_OF = Object.fromEntries(Object.entries(SKILL_OF).map(([k, v]) => [v, k]));
+  function apiSkills() {
+    const skills = new Set((state.profile.skills || []).map(s => SKILL_OF[s]).filter(Boolean));
+    if (state.profile.bloodType) skills.add('blood_donor');
+    if ((state.profile.assets || []).some(a => /مولّد|مولد|g[ée]n[ée]rat/i.test(a))) skills.add('has_generator');
+    return [...skills].sort();
+  }
+  let syncedSkills = null, syncedZone = null, lastPosition = 0;
+  async function syncHelper() {
+    if (!live.me) return;
+    const skills = apiSkills(), key = skills.join(',');
+    if (syncedSkills !== null && key !== syncedSkills) {
+      try { live.me = await call('PUT', '/me/helper', { skills }); syncedSkills = key; } catch { /* Next save retries. */ }
+    }
+    const [lat, lon] = here(), zoneKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+    const inTunisia = lat > TUNISIA[0][0] && lat < TUNISIA[1][0] && lon > TUNISIA[0][1] && lon < TUNISIA[1][1];
+    if (inTunisia && zoneKey !== syncedZone) {
+      try {
+        live.me = await call('PUT', '/me/zones', { zones: [{ label: areaLabel(ui.area).slice(0, 40) || 'حومتي', lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), radius_m: 10000 }] });
+        syncedZone = zoneKey;
+      } catch { /* Next pass retries. */ }
+    }
+    if (state.profile.available && Date.now() - lastPosition > 10 * 60000) {
+      lastPosition = Date.now();
+      navigator.permissions?.query({ name: 'geolocation' }).then(status => {
+        if (status.state !== 'granted') return;
+        navigator.geolocation.getCurrentPosition(p => call('PUT', '/me/position', { lat: p.coords.latitude, lon: p.coords.longitude }).catch(() => {}), () => {}, { maximumAge: 120000, timeout: 30000 });
+      }).catch(() => {});
+    }
+  }
+  function adoptHelper() {
+    // First visit in this browser: start from what the account already has.
+    syncedSkills = [...(live.me?.helper?.skills || [])].sort().join(',');
+    if (!readJson(PROFILE, null)) state.profile.skills = (live.me?.helper?.skills || []).map(k => INTEREST_OF[k]).filter(Boolean);
+    syncedZone = null;
+  }
+
+  // ---------------------------------------------------------------- notifications (Web Push)
+  const pushReady = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+  function base64Key(value) {
+    const padded = (value + '='.repeat((4 - value.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/');
+    return Uint8Array.from(atob(padded), c => c.charCodeAt(0));
+  }
+  async function enablePush() {
+    if (!pushReady) throw new LiveError(0, 'push_unsupported');
+    if (await Notification.requestPermission() !== 'granted') throw new LiveError(0, 'push_denied');
+    const registration = await navigator.serviceWorker.register('/sw.js');
+    await navigator.serviceWorker.ready;
+    const { key } = await call('GET', '/push/public-key');
+    if (!key) throw new LiveError(0, 'push_unsupported');
+    const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64Key(key) });
+    const json = subscription.toJSON();
+    await call('POST', '/me/push', { endpoint: json.endpoint, keys: json.keys });
+  }
+  async function disablePush() {
+    const registration = pushReady && await navigator.serviceWorker.getRegistration('/');
+    const subscription = registration && await registration.pushManager.getSubscription();
+    if (!subscription) return;
+    await call('DELETE', '/me/push', { endpoint: subscription.endpoint }).catch(() => {});
+    await subscription.unsubscribe();
+  }
+  ERRORS.push_unsupported = 'المتصفّح هذا ما يدعمش التنبيهات. على الآيفون، زيد فزعة للشاشة الرئيسية قبل.';
+  ERRORS.push_denied = 'التنبيهات مسكّرة في المتصفّح. حلّها من إعدادات الموقع.';
+  document.addEventListener('change', event => {
+    if (event.target.dataset?.preference !== 'alerts' || !live.me) return;
+    event.stopImmediatePropagation();
+    const on = event.target.checked, input = event.target;
+    (on ? enablePush() : disablePush()).then(async () => {
+      state.profile.alerts = on; save();
+      if (on && !live.me.helper?.available) {
+        // Alerts only reach helpers who said they are available.
+        live.me = await call('PUT', '/me/helper', { available: true }).catch(() => live.me);
+        state.profile.available = !!live.me.helper?.available;
+        const available = document.querySelector('[data-preference="available"]');
+        if (available) available.checked = state.profile.available;
+      }
+      toast(on ? 'التنبيهات تحلّت. كي يستحق جار قريب معاونة، يوصلك تنبيه.' : 'التنبيهات تسكّرت.');
+    }).catch(error => { input.checked = !on; state.profile.alerts = !on; toast(errorText(error)); });
+  }, true);
+  async function showPushState() {
+    // The switch shows whether this browser really receives alerts, not a saved wish.
+    const input = document.querySelector('[data-preference="alerts"]');
+    if (!input || !live.me) return;
+    const registration = pushReady && await navigator.serviceWorker.getRegistration('/').catch(() => null);
+    const subscribed = !!(registration && await registration.pushManager.getSubscription().catch(() => null));
+    input.checked = subscribed; state.profile.alerts = subscribed;
+  }
+  const renderProfileWithPush = renderProfile;
+  renderProfile = function liveRenderProfileWithPush(...args) { renderProfileWithPush(...args); showPushState(); };
+
+  // ---------------------------------------------------------------- assistant (AI draft)
+  aiSend = async function liveAiSend() {
+    const input = document.getElementById('ai-input');
+    if (!input) return;
+    const text = input.value.trim();
+    if (!text) { input.focus(); return; }
+    input.value = '';
+    aiAddMessage('user', text);
+    let found = null;
+    if (live.me) {
+      try {
+        const result = await call('POST', '/ai/draft', { text: text.slice(0, 500) });
+        live.aiNeed = { category: result.category, need: result.need };
+        found = {
+          draft: { category: result.category, title: result.title.slice(0, 75), description: text, urgency: URGENCY_OF[result.urgency] || 'today' },
+          reply: `فهمت. حضّرتلك طلب في «${CATEGORIES[result.category].label}» (${NEEDS[result.need]?.label || ''}) بالعنوان «${result.title}». زيد بلاصة التلاقي، ثبّت، و انشر.`
+        };
+      } catch { /* No AI key, too slow or signed out: the local helper answers. */ }
+    }
+    found ||= aiDraftFromText(text);
+    aiPendingDraft = found.draft;
+    aiEnableApply();
+    aiAddMessage('bot', found.reply);
+  };
+
+  // ---------------------------------------------------------------- emergencies and reports
+  const renderCreateLive = renderCreate;
+  renderCreate = function liveRenderCreateWithEmergency(editId) {
+    renderCreateLive(editId);
+    if (draft.category !== 'medical') return;
+    document.getElementById('request-form')?.insertAdjacentHTML('afterbegin', `<div class="live-emergency" role="note">${icon('triangle-alert')}<p><strong>خطر على الحياة؟</strong> عيّط قبل كل شي: <a href="tel:190" dir="ltr">190</a> SAMU · <a href="tel:198" dir="ltr">198</a> الحماية المدنية. فزعة موش خدمة استعجالي.</p></div>`);
+  };
+  const REASONS = { fake: 'طلب مزيّف', scam: 'تحيّل', abuse: 'كلام ولا تصرّف مسيء', dangerous: 'خطير', other: 'حاجة أخرى' };
+  function reportButton(id) { return `<button class="text-button live-report" type="button" data-live-report="${esc(id)}">${icon('triangle-alert')}نبلّغ على الطلب هذا</button>`; }
+  function showReport(id) {
+    openModal('نبلّغ على الطلب', `<p class="modal-intro">فريق فزعة يراجع كل تبليغ. البلاغ ما يظهرش لصاحب الطلب.</p><form id="live-report-form" data-id="${esc(id)}"><div class="live-reasons">${Object.entries(REASONS).map(([key, label], i) => `<label class="setting-row"><span>${label}</span><input type="radio" name="reason" value="${key}" ${i === 0 ? 'checked' : ''}></label>`).join('')}</div><div class="form-field"><label for="live-report-details">تفاصيل <span class="text-muted">(كان تحب)</span></label><textarea id="live-report-details" name="details" rows="3" maxlength="500" dir="auto"></textarea></div></form>`, '<button class="btn secondary" data-action="close-modal">نرجع</button><button class="btn danger" type="submit" form="live-report-form">نبعث البلاغ</button>');
+  }
+  document.addEventListener('click', event => {
+    const button = event.target.closest('[data-live-report]');
+    if (!button) return;
+    event.preventDefault();
+    if (!requireAuth('contact-request', route())) return;
+    showReport(button.dataset.liveReport);
+  });
+  document.addEventListener('submit', event => {
+    if (event.target.id !== 'live-report-form') return;
+    event.preventDefault();
+    const data = new FormData(event.target), id = event.target.dataset.id;
+    const button = document.querySelector('button[form="live-report-form"]');
+    act(button, () => call('POST', '/reports', { target_type: 'request', target_id: id, reason: data.get('reason'), details: String(data.get('details') || '').trim() || null }), () => { closeModal(); toast('البلاغ وصل. يعطيك الصحة.'); });
+  });
+  const renderDetailWithReport = renderDetail;
+  renderDetail = function liveRenderDetailWithReport(id) {
+    renderDetailWithReport(id);
+    const r = findRequest(id);
+    if (r && r.owner !== 'me') document.querySelector('.detail-actions')?.insertAdjacentHTML('beforeend', reportButton(id));
+  };
+  const renderActiveWithReport = renderActive;
+  renderActive = function liveRenderActiveWithReport(id) {
+    renderActiveWithReport(id);
+    const r = findRequest(id);
+    if (r && r.owner !== 'me') document.querySelector('.flow-active .side-column')?.insertAdjacentHTML('beforeend', reportButton(id));
+  };
+
   // ---------------------------------------------------------------- start
   async function start() {
     state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...state.profile, ...readJson(PROFILE, {}), confirmed: 0 } };
@@ -871,6 +1033,7 @@
     app.innerHTML = `<section class="page-view"><div class="panel empty-state live-boot" role="status">${icon('loader-circle', 'form-spinner')}<h2>فزعة تتحلّ…</h2><p>أوّل مرّة تنجم تاخو دقيقة، السيرفور يفيق.</p></div></section>`;
     try { await loadMe(); } catch { /* Signed out until the API answers. */ }
     try { await loadMine(); } catch { /* Shown as empty; refreshed later. */ }
+    if (live.me) { adoptHelper(); syncHelper(); }
     try { await loadPins(mapCenter); demo.nearby = 'normal'; } catch { demo.nearby = 'error'; }
     rebuild();
     if (!hasRequestDraftContent(draft)) draft = newDraft();
@@ -886,7 +1049,10 @@
     }).catch(() => {});
   }
   // Remember the chosen place between visits.
-  setInterval(() => { if (ui.area === 'My location' && AREAS['My location']) writeJson('faz3a-live-place-v1', { point: AREAS['My location'] }); }, 5000);
+  setInterval(() => {
+    if (ui.area === 'My location' && AREAS['My location']) writeJson('faz3a-live-place-v1', { point: AREAS['My location'] });
+    syncHelper();
+  }, 5000);
   setInterval(() => { if (!live.socket && document.visibilityState === 'visible') refreshMine().then(() => scheduleRebuild(route().split('/')[1])); }, 60000);
   start();
 })();

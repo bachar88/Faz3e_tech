@@ -19,3 +19,10 @@ body.live-mode a[href="#offer/new"] { display: none !important; }
 .live-tile-map .live-tiles { position: absolute; width: 768px; height: 768px; pointer-events: none; }
 .live-tile-map .live-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; filter: saturate(.18) contrast(.94) brightness(.8); }
 .live-tile-map .approx-circle, .live-tile-map .approx-label, .live-tile-map .static-map-credit { z-index: 1; }
+.live-emergency { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid rgba(239, 107, 94, .45); background: rgba(239, 107, 94, .12); color: var(--text, #EAF2F0); line-height: 1.5; }
+.live-emergency .icon { flex: none; color: #EF6B5E; margin-top: 2px; }
+.live-emergency p { margin: 0; }
+.live-emergency a { color: #FFB4AB; font-weight: 700; }
+.live-report { display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; color: var(--text-muted, #A9BBB8); font-size: .875rem; }
+.live-report .icon { width: 16px; height: 16px; }
+.live-reasons { display: grid; gap: 4px; margin-bottom: 12px; }
