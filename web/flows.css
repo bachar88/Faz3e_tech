@@ -1,0 +1,128 @@
+/* V1 request journey: keep the map's visual vocabulary across the whole flow. */
+.flow-detail .detail-hero h1{font-size:clamp(1.45rem,3vw,1.9rem);line-height:1.5;margin:17px 0 12px;overflow-wrap:anywhere}
+.flow-at-a-glance{display:flex;flex-wrap:wrap;gap:10px 16px;color:var(--muted);font-size:.875rem}
+.flow-at-a-glance>span,.flow-activity-footer>span,.flow-next-line,.flow-confirmed-tag,.flow-meeting-copy>span,.flow-private-label,.flow-waiting-line,.flow-chat-warning,.flow-unread-summary{display:flex;align-items:center;gap:7px}
+.flow-at-a-glance .icon,.flow-activity-footer .icon,.flow-next-line .icon,.flow-confirmed-tag .icon,.flow-meeting-copy .icon,.flow-private-label .icon,.flow-waiting-line .icon,.flow-chat-warning .icon,.flow-unread-summary .icon{width:18px;height:18px;flex-shrink:0}
+.flow-description{margin-top:25px;padding-bottom:20px}
+.flow-description h2{font-size:1rem;margin-bottom:9px}
+.flow-description p{font-size:1rem;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
+.flow-fact-row{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:15px 0;border-top:1px solid var(--border);font-size:.875rem}
+.flow-fact-row>span{display:flex;gap:7px;align-items:center;color:var(--muted);flex-shrink:0}
+.flow-fact-row .icon{width:18px;height:18px;flex-shrink:0}
+.flow-fact-row strong{text-align:end;font-weight:600;overflow-wrap:anywhere}
+.flow-person-section .person-card{padding:10px 0}
+.flow-kicker{color:var(--muted);font-size:.875rem;font-weight:500;margin:0 0 2px}
+.flow-person-section .person-info strong{font-size:1rem;overflow-wrap:anywhere}
+.flow-person-section .person-info span{font-size:.875rem}
+.flow-person-section .avatar{flex-shrink:0}
+.flow-person-panel>.field-hint{margin-top:12px;line-height:1.7}
+.flow-offer-note{padding:12px 15px;border-radius:10px;background:var(--surface-raised);color:var(--ink);font-size:1rem;line-height:1.7;margin-top:8px;overflow-wrap:anywhere}
+.flow-confirmed-tag{color:var(--primary);font-size:.875rem;margin-top:10px}
+.flow-notice{display:flex;gap:11px;align-items:flex-start;border:1px solid #715F3E;background:#3F362566;border-radius:10px;padding:14px;margin:18px 0;color:#E8BC65}
+.flow-notice>.icon{width:21px;height:21px;flex-shrink:0}
+.flow-notice p{font-size:.9375rem;line-height:1.6;color:var(--ink)}
+.flow-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:23px}
+.flow-actions .btn{min-height:48px}
+.flow-waiting-line{margin-top:20px;color:var(--muted);font-size:.9375rem}
+.flow-active .status-panel>.flow-person-section{margin:22px 0 0;padding-top:18px;border-top:1px solid var(--border)}
+.flow-active .status-heading h2{font-size:1.375rem;line-height:1.5}
+.flow-active .status-panel>p{line-height:1.8;font-size:1rem}
+.flow-timeline{list-style:none;display:flex;align-items:flex-start;margin:24px 0 0;padding:0}
+.flow-timeline>li{position:relative;flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;gap:9px;font-size:.8125rem;text-align:center;color:var(--muted);padding-inline:3px}
+.flow-timeline>li:before{content:"";position:absolute;top:10px;inset-inline:0;height:2px;background:var(--border)}
+.flow-timeline>li:first-child:before{inset-inline-start:50%}
+.flow-timeline>li:last-child:before{inset-inline-end:50%}
+.flow-timeline .done{color:var(--primary)}
+.flow-timeline .done:before{background:var(--primary)}
+.flow-timeline .done .timeline-dot{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+.flow-timeline .current{color:var(--ink);font-weight:700}
+.flow-timeline .current .timeline-dot{border-color:var(--primary);background:var(--surface);box-shadow:0 0 0 4px #6BD0BE20}
+.status-label.pending{background:#3F3625;color:#E8BC65}
+.status-label.expired,.status-label.withdrawn,.status-label.declined{background:var(--surface-raised);color:var(--muted)}
+.flow-meeting-panel .detail-map{height:155px}
+.flow-meeting-copy{padding:17px 0}
+.flow-meeting-copy>span{font-size:.875rem;color:var(--muted)}
+.flow-meeting-copy p{font-size:.9375rem;line-height:1.8;margin-top:8px;overflow-wrap:anywhere}
+.flow-private-label{font-size:.8125rem;color:var(--muted);margin-bottom:15px}
+.flow-request-description{margin-top:6px}
+.flow-request-description>summary{min-height:44px;cursor:pointer;color:var(--primary);display:list-item;list-style-position:inside;font-size:.875rem;padding-block:10px}
+.flow-request-description>p{font-size:.9375rem;line-height:1.8;color:var(--muted);padding-top:6px;overflow-wrap:anywhere;white-space:pre-wrap}
+.flow-demo-controls{border:1px dashed var(--border);border-radius:10px;padding:0 16px;background:transparent;color:var(--muted)}
+.flow-demo-controls>summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-size:.875rem;color:var(--muted)}
+.flow-demo-controls>summary::-webkit-details-marker{display:none}
+.flow-demo-controls>summary:after{content:"+";margin-inline-start:auto;font-size:1.25rem}
+.flow-demo-controls[open]>summary:after{content:"−"}
+.flow-demo-controls>summary .icon{width:17px;height:17px}
+.flow-demo-controls>p{font-size:.8125rem;line-height:1.6;margin:0 0 12px}
+.flow-demo-actions{display:flex;flex-wrap:wrap;gap:9px;padding-bottom:16px}
+.flow-demo-actions .btn{font-size:.8125rem;min-height:44px;padding:9px 12px}
+.flow-activity .activity-list{max-width:880px}
+.flow-activity-card{display:block;padding:21px}
+.flow-activity-card.has-unread{border-inline-start:3px solid var(--primary)}
+.flow-activity-card .activity-card-body{margin-top:15px}
+.flow-activity-card .activity-card-body h2{font-size:1.125rem;line-height:1.6;overflow-wrap:anywhere}
+.flow-next-line{margin-top:4px;color:var(--ink);font-size:.9375rem;align-items:flex-start;line-height:1.6}
+.flow-next-line .icon{margin-top:3px;color:var(--primary)}
+.flow-activity-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding-top:14px;border-top:1px solid var(--border);font-size:.8125rem;color:var(--muted)}
+.unread-pill{display:inline-flex;align-items:center;gap:5px;background:var(--primary-soft);color:var(--primary);font-weight:650;border-radius:6px;padding:5px 9px}
+.flow-unread-summary{color:var(--primary);font-size:.9375rem;margin-bottom:18px}
+.flow-chat .message-list{max-height:390px;min-height:70px}
+.flow-chat .message-bubble{font-size:1rem;white-space:pre-wrap}
+.flow-chat .message{max-width:88%}
+.flow-chat .message-time{font-size:.75rem;display:flex;flex-wrap:wrap;gap:4px;line-height:1.5}
+.flow-chat .message.delivery-failed .message-bubble{border:1px solid #B86E78}
+.flow-chat .delivery-failed .delivery-label{color:#F0A5AE}
+.message-retry{min-height:44px;display:inline-flex;gap:6px;align-items:center;padding:5px 8px;border:0;border-radius:6px;background:transparent;color:#F0A5AE;font-size:.875rem;cursor:pointer}
+.message-retry .icon{width:17px;height:17px}
+.message-retry:hover{background:#412D36}
+.flow-chat .quick-replies button{min-height:44px;font-size:.875rem;line-height:1.5}
+.flow-chat .message-form{align-items:flex-end;scroll-margin-bottom:100px}
+.flow-chat .message-form input{min-height:48px;font-size:1rem}
+.flow-chat .message-form button{width:48px;height:48px;min-width:48px;flex-shrink:0}
+.flow-chat-warning{font-size:.8125rem;line-height:1.6;color:#E8BC65;margin:0 0 12px;align-items:flex-start}
+.flow-chat-closed{margin-top:10px;font-size:.875rem;line-height:1.6}
+.flow-chat input:focus{scroll-margin-block:110px}
+.rating-stars [data-flow-rating]{min-width:44px;min-height:48px}
+.flow-active .btn,.flow-detail .btn{white-space:normal;text-align:center}
+.flow-active summary:focus-visible,.flow-detail summary:focus-visible,.message-retry:focus-visible{outline:2px solid var(--primary);outline-offset:4px;border-radius:5px}
+@media(max-width:760px){
+  .flow-detail .detail-layout{gap:16px}
+  .flow-detail .panel{padding:20px}
+  .flow-detail .detail-hero h1{font-size:1.5rem}
+  .flow-detail .detail-aside{gap:16px}
+  .flow-detail .sticky-action .btn{width:100%;min-height:50px}
+  .flow-detail .detail-actions{padding-bottom:19px}
+  .flow-active .page-heading h1{font-size:1.5rem;line-height:1.6;overflow-wrap:anywhere}
+  .flow-active .content-grid{gap:16px}
+  .flow-active .panel{padding:20px}
+  .flow-active .flow-person-panel{order:2}
+  .flow-active .flow-meeting-panel{order:3}
+  .flow-active .flow-chat{order:4;scroll-margin-top:85px}
+  .flow-active .flow-demo-controls{order:6}
+  .flow-active .side-column>.btn{order:5;min-height:48px}
+  /* Keep the single cancel/withdraw action visible above the phone navigation. */
+  .flow-active.active-view .side-column>.btn.danger{display:flex}
+  .flow-actions .btn{flex:1 1 130px}
+  .flow-timeline>li{font-size:.75rem}
+  .flow-active .status-heading h2{font-size:1.25rem}
+  .flow-meeting-panel .detail-map{height:135px}
+  .flow-demo-actions .btn{flex:1 1 130px}
+  .flow-activity-card{padding:18px}
+  .flow-activity-card .activity-card-body h2{font-size:1.0625rem}
+  .flow-activity .activity-card-header{align-items:flex-start;gap:8px}
+  .flow-activity .activity-card-header .status-label{white-space:normal;text-align:center;max-width:48%;font-size:.75rem}
+  .flow-chat .message-list{max-height:min(390px,48dvh)}
+  .flow-chat .quick-replies{gap:6px}
+  .flow-chat .quick-replies button{font-size:.8125rem}
+}
+@media(max-width:370px){
+  .flow-detail .panel,.flow-active .panel{padding:17px}
+  .flow-at-a-glance{font-size:.8125rem;gap:9px}
+  .flow-fact-row{gap:10px;font-size:.8125rem}
+  .flow-fact-row>span{max-width:42%;flex-shrink:1}
+  .flow-fact-row strong{flex:1}
+  .flow-timeline>li{font-size:.6875rem}
+  .flow-actions .btn{flex-basis:100%}
+  .flow-activity-footer{flex-wrap:wrap;gap:8px}
+  .flow-chat .message{max-width:94%}
+}

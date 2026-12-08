@@ -1,0 +1,366 @@
+/* Request creation and editing: local UI prototype, three clear steps. */
+.request-form-view .form-container {
+  width: 100%;
+  max-width: 700px;
+}
+.request-form-view .page-heading h1 {
+  line-height: 1.45;
+}
+.request-form-fields,
+.form-choice-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.request-form-fields > .form-field,
+.request-form-fields > .urgency-field,
+.request-form-fields > .form-privacy-note {
+  margin-top: 24px;
+}
+.request-form-fields .section-title {
+  margin-bottom: 24px;
+}
+.request-form-fields .section-title h2 {
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+.request-form-fields .section-title p {
+  margin-top: 5px;
+  font-size: .9375rem;
+  line-height: 1.7;
+}
+.request-form-fields input,
+.request-form-fields textarea,
+.request-form-fields select {
+  scroll-margin-block: 110px;
+}
+.request-form-fields .form-field > label,
+.form-field-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 5px;
+  font-size: .9375rem;
+  font-weight: 650;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.form-field-label {
+  padding: 0;
+  margin-bottom: 10px;
+}
+.request-form-fields .form-field > label > .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+.request-form-fields .label-row label {
+  font-size: .9375rem;
+}
+.request-form-fields .field-hint,
+.request-form-fields .field-error {
+  font-size: .875rem;
+  line-height: 1.65;
+}
+.form-inline-error:empty {
+  display: none;
+}
+.form-inline-error {
+  display: block;
+  margin-top: 3px;
+}
+.request-form-fields :is(input, textarea, select)[aria-invalid="true"] {
+  border-color: var(--danger);
+  box-shadow: 0 0 0 1px var(--danger);
+}
+.form-choice-group[aria-invalid="true"] .category-options {
+  border-radius: 10px;
+  outline: 1px solid var(--danger);
+  outline-offset: 4px;
+}
+.request-form-fields .category-options {
+  margin-bottom: 0;
+}
+.request-form-fields .category-option {
+  min-height: 78px;
+}
+.request-form-fields .text-button {
+  min-height: 44px;
+  padding-block: 6px;
+  font-size: .875rem;
+}
+.request-form-fields .form-location-button {
+  width: 100%;
+  min-height: 48px;
+  justify-content: flex-start;
+  margin-top: 3px;
+  background: var(--surface);
+}
+.form-hint-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.form-character-count {
+  flex-shrink: 0;
+  direction: ltr;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.draft-resume-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  padding: 14px 15px;
+  margin-bottom: 24px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.draft-resume-notice > .icon {
+  flex-shrink: 0;
+  width: 21px;
+  height: 21px;
+  margin-top: 4px;
+}
+.draft-resume-notice > div {
+  flex: 1;
+  min-width: 0;
+}
+.draft-resume-notice strong,
+.draft-resume-notice span {
+  display: block;
+  line-height: 1.6;
+}
+.draft-resume-notice strong {
+  font-size: .9375rem;
+}
+.draft-resume-notice span {
+  margin-top: 2px;
+  font-size: .875rem;
+  color: var(--ink);
+}
+.draft-resume-notice > .icon-button {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  margin-block: -5px;
+  margin-inline-end: -5px;
+}
+.draft-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin-top: 13px;
+}
+.draft-save-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  flex: 1;
+  min-width: 180px;
+  padding-block: 11px;
+  color: var(--muted);
+  font-size: .8125rem;
+  line-height: 1.6;
+}
+.draft-save-status > .icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  margin-top: 3px;
+}
+.draft-save-status.draft-save-warning {
+  color: #E8BC65;
+}
+.draft-footer .text-button {
+  min-height: 44px;
+  color: var(--muted);
+  font-size: .875rem;
+}
+.request-form-view .form-footnote {
+  justify-content: flex-start;
+  align-items: flex-start;
+  font-size: .8125rem;
+  line-height: 1.6;
+  margin-top: 4px;
+}
+.request-form-view .form-footnote > .icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.form-submit-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 15px;
+  margin-top: 22px;
+  border: 1px solid #80575D;
+  border-radius: 10px;
+  background: #412D36;
+  color: #F8BBC2;
+}
+.form-submit-error[hidden] {
+  display: none;
+}
+.form-submit-error > .icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+  width: 21px;
+  height: 21px;
+}
+.form-submit-error strong {
+  font-size: .9375rem;
+}
+.form-submit-error p {
+  margin-top: 5px;
+  font-size: .875rem;
+  line-height: 1.65;
+}
+.form-review-section + .form-review-section {
+  margin-top: 22px;
+}
+.form-review-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+.form-review-heading > h3 {
+  font-size: .9375rem;
+  line-height: 1.6;
+}
+.form-review-heading .text-button {
+  flex-shrink: 0;
+}
+.request-form-fields .review-card {
+  gap: 13px;
+}
+.request-form-fields .review-card > h3 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.request-form-fields .review-card > p {
+  margin: 0;
+  font-size: .9375rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.request-form-fields .review-card > .person-card {
+  padding-bottom: 0;
+  margin-top: 0;
+}
+.request-form-fields .review-meeting {
+  margin-bottom: 5px;
+  color: var(--ink);
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+}
+.request-form-view .form-actions .btn {
+  min-height: 50px;
+}
+.request-form[aria-busy="true"] .request-form-fields {
+  opacity: .7;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .form-spinner {
+    animation: form-spin .85s linear infinite;
+  }
+  @keyframes form-spin {
+    to { transform: rotate(360deg); }
+  }
+}
+@media (max-width: 760px) {
+  .request-form-view {
+    padding-bottom: 40px;
+  }
+  .request-form-view .form-container .panel {
+    padding: 20px 18px;
+  }
+  .request-form-view .stepper {
+    gap: 5px;
+    margin-bottom: 20px;
+  }
+  .request-form-view .step {
+    font-size: .8125rem;
+    line-height: 1.5;
+    gap: 7px;
+    padding: 0;
+  }
+  .request-form-view .step-number {
+    width: 27px;
+    height: 27px;
+  }
+  .request-form-view .step:not(:last-child)::after {
+    margin-inline-start: 1px;
+    min-width: 7px;
+  }
+  .request-form-fields .category-option {
+    min-height: 64px;
+  }
+  .request-form-fields .label-row {
+    gap: 3px 10px;
+  }
+  .request-form-view .form-actions {
+    gap: 10px;
+  }
+  .request-form-view .form-actions > .btn:first-child {
+    flex: 1;
+  }
+  .request-form-view .form-actions > .btn:last-child {
+    flex: 1.45;
+  }
+  .request-form-view .form-actions > .btn {
+    padding-inline: 10px;
+    min-width: 0;
+    font-size: .9375rem;
+  }
+  .request-form-fields .urgency-option {
+    min-height: 82px;
+  }
+  .draft-footer {
+    column-gap: 10px;
+  }
+}
+@media (max-width: 370px) {
+  .request-form-view .form-container .panel {
+    padding-inline: 15px;
+  }
+  .request-form-view .step {
+    font-size: .75rem;
+    gap: 5px;
+  }
+  .request-form-view .step-number {
+    width: 25px;
+    height: 25px;
+  }
+  .request-form-fields .urgency-options {
+    grid-template-columns: 1fr;
+  }
+  .request-form-fields .urgency-option {
+    min-height: 56px;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding-inline: 13px;
+    gap: 9px;
+  }
+  .request-form-fields .urgency-option > span {
+    margin-inline-start: auto;
+    font-size: .8125rem;
+  }
+  .form-hint-row {
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .form-character-count {
+    margin-inline-start: auto;
+  }
+}

@@ -1,0 +1,50 @@
+/* Offer forms reuse the existing form controls, typography and mint action. */
+.offer-kind-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.offer-kind-option { display: flex; align-items: flex-start; gap: 11px; min-height: 100px; padding: 16px 13px; border: 1px solid var(--control-border); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: start; }
+.offer-kind-option > .icon { width: 24px; height: 24px; color: var(--muted); margin-top: 3px; flex-shrink: 0; }
+.offer-kind-option > span { flex: 1; min-width: 0; }
+.offer-kind-option strong, .offer-kind-option small { display: block; line-height: 1.65; }
+.offer-kind-option strong { font-size: .9375rem; }
+.offer-kind-option small { margin-top: 4px; font-size: .875rem; color: var(--muted); font-weight: 400; }
+.offer-kind-option.selected { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
+.offer-kind-option.selected > .icon { color: var(--primary); }
+.offer-kind-option > .icon:last-child:not(:first-child) { width: 16px; height: 16px; margin-top: 5px; }
+.offer-form-fields > .offer-category-field { margin-top: 24px; }
+.offer-form-fields .form-choice-group[aria-invalid="true"] .offer-kind-options { border-radius: 10px; outline: 1px solid var(--danger); outline-offset: 4px; }
+.offer-medical-note { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: 10px; margin-top: 17px; }
+.offer-medical-note > .icon { width: 19px; height: 19px; color: var(--primary); flex-shrink: 0; margin-top: 4px; }
+.offer-medical-note > div { min-width: 0; }
+.offer-medical-note p { font-size: .875rem; line-height: 1.8; color: var(--muted); }
+.offer-medical-note .text-button { font-size: .875rem; text-align: start; }
+.offer-photo-picker { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px dashed var(--control-border); border-radius: 10px; background: var(--surface-raised); }
+.offer-photo-picker .btn { min-height: 48px; font-size: .875rem; padding-inline: 12px; }
+.offer-photo-preview { width: 120px; height: 96px; max-width: 42%; object-fit: contain; background: var(--bg); border-radius: 8px; flex-shrink: 0; }
+.offer-photo-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.offer-photo-actions .text-button { color: var(--muted); }
+.offer-review-photo { display: block; width: 100%; height: auto; max-height: 250px; object-fit: contain; border-radius: 8px; background: var(--bg); }
+.offer-review-facts { display: grid; gap: 9px; color: var(--muted); font-size: .875rem; line-height: 1.7; }
+.offer-review-facts > span { display: flex; align-items: flex-start; gap: 8px; }
+.offer-review-facts .icon { width: 17px; height: 17px; flex-shrink: 0; margin-top: 3px; }
+.offer-form-view input[type="datetime-local"] { width: 100%; max-width: 100%; min-width: 0; text-align: right; }
+.offer-form-view input[type="datetime-local"]::-webkit-calendar-picker-indicator { padding: 6px; }
+.offer-form-view .offer-form-review .preview-top { flex-wrap: wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .offer-kind-option { transition: border-color var(--motion-fast), background-color var(--motion-fast), transform var(--motion-fast); }
+  .offer-kind-option:active { transform: scale(.985); }
+}
+@media (max-width: 760px) {
+  .offer-kind-options { grid-template-columns: 1fr; }
+  .offer-kind-option { min-height: 78px; padding: 13px; }
+  .offer-kind-option strong { font-size: 1rem; }
+  .offer-kind-option small { margin-top: 2px; }
+  .offer-form-view .request-form-fields .category-option { min-height: 64px; }
+  .offer-photo-picker { gap: 10px; padding: 10px; }
+  .offer-photo-preview { width: 96px; height: 100px; max-width: 38%; }
+  .offer-form-view .form-actions > .btn { white-space: normal; line-height: 1.5; }
+}
+@media (max-width: 370px) {
+  .offer-photo-picker:has(.offer-photo-preview) { flex-direction: column; align-items: stretch; }
+  .offer-photo-preview { width: 100%; max-width: 100%; height: 140px; }
+  .offer-photo-actions { align-items: stretch; }
+  .offer-photo-actions .text-button { justify-content: center; }
+}

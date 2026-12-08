@@ -1,0 +1,38 @@
+{"text": "karhba tay7a fil autoroute A1 9bal l'péage", "category": "transport", "need": "breakdown", "urgency": 3}
+{"text": "3andi crevaison 9odem el fac mta3 manar, ma3andich roue de secours", "category": "transport", "need": "flat_tire", "urgency": 2}
+{"text": "ommi lezemha dwe mta3 sokker w el pharmacie mte3na msakra, ken famma chkoun ynajem yjibou lyoum", "category": "medical", "need": "medicine", "urgency": 2}
+{"text": "baba yetnaffes b sou3ouba w bouteille el oxygène tkammlet, 3ayatna lil SAMU ama n7ebou bouteille tawa", "category": "medical", "need": "oxygen", "urgency": 3}
+{"text": "el ma ma9tou3a 3andna men 3 ayem, n7eb chkoun yjibelna chwaya dbebz ma", "category": "essentials", "need": "water", "urgency": 2}
+{"text": "dhaw ma9tou3 fil 7ouma lkol men el sbe7, w el frigo fih lham ta yefsd", "category": "energy", "need": "power_outage", "urgency": 2}
+{"text": "n7eb groupe électrogène lil machine mta3 l'oxygène mta3 jeddi, el dhaw ma9tou3", "category": "energy", "need": "generator", "urgency": 3}
+{"text": "jeddi ma ynajemch yemchi, n7eb chaise roulante bech nhezzou lil sbitar ghodwa", "category": "medical", "need": "wheelchair", "urgency": 1}
+{"text": "nest7a9ou demm A+ l khouya fil sbitar Charles Nicolle, 3andou opération lyoum", "category": "medical", "need": "blood", "urgency": 2}
+{"text": "karhba ma t9oumech, el batterie mayta, ena fil parking mta3 Carrefour, mech mosta3jel", "category": "transport", "need": "breakdown", "urgency": 1}
+{"text": "n7eb couches l bébé, kammlou w ma3andich flous lyoum", "category": "essentials", "need": "other_essential", "urgency": 2}
+{"text": "el pneu mta3 el moto tfarragh fi tri9 el Marsa", "category": "transport", "need": "flat_tire", "urgency": 3}
+{"text": "ki tnajmou, n7eb chkoun yjib dwe mta3 tension l ommi men el pharmacie, mezel 3andha l ghodwa", "category": "medical", "need": "medicine", "urgency": 1}
+{"text": "الكرهبة طاحت في الطريق السريعة و أنا مع صغاري، نحب حد يعاوني ", "category": "transport", "need": "breakdown", "urgency": 3}
+{"text": "عجلة الكرهبة مفشوشة قدام المستشفى، ما نعرفش نبدلها", "category": "transport", "need": "flat_tire", "urgency": 2}
+{"text": "نحتاجو متبرعين بالدم زمرة 0 سالب لأمي في المستشفى", "category": "medical", "need": "blood", "urgency": 2}
+{"text": "بابا يحتاج كرسي متحرك باش يخرج من الدار للطبيب العشية", "category": "medical", "need": "wheelchair", "urgency": 2}
+{"text": "أمي مريضة بالسكري و الأنسولين كمل، الفرماسيات الكل مسكرة", "category": "medical", "need": "medicine", "urgency": 3}
+{"text": "قارورة الأكسجين متاع جدي باش توفى الليلة", "category": "medical", "need": "oxygen", "urgency": 2}
+{"text": "الماء مقطوع عندنا من البارح و عندي شيخ كبير في الدار", "category": "essentials", "need": "water", "urgency": 2}
+{"text": "نحتاج غطاء و حوايج شتوية للصغار", "category": "essentials", "need": "other_essential", "urgency": 2}
+{"text": "الضو مقصوص في الحومة الكل و الليل باش يدخل", "category": "energy", "need": "power_outage", "urgency": 2}
+{"text": "نحتاج مولد كهرباء للثلاجة متاع الدواء، الضو مقصوص من يومين", "category": "energy", "need": "generator", "urgency": 2}
+{"text": "الضو مقطوع كان عندي أنا و الجيران عندهم، نحب حد يشوف الكونتور", "category": "energy", "need": "power_outage", "urgency": 2}
+{"text": "صار حادث و الكرهبة ما عادش تمشي، أنا لاباس، نحب حد يجرّها", "category": "transport", "need": "breakdown", "urgency": 2}
+{"text": "Panne de voiture sur la route de Bizerte, je suis seule avec mon bébé et il fait nuit", "category": "transport", "need": "breakdown", "urgency": 3}
+{"text": "Pneu crevé devant la gare de Sousse, je n'ai pas de cric", "category": "transport", "need": "flat_tire", "urgency": 2}
+{"text": "Recherche donneurs de sang AB+ pour mon père, opération prévue demain matin à La Rabta", "category": "medical", "need": "blood", "urgency": 2}
+{"text": "J'ai besoin d'un fauteuil roulant pour ma grand-mère la semaine prochaine, rien d'urgent", "category": "medical", "need": "wheelchair", "urgency": 1}
+{"text": "Mon fils fait une crise d'asthme et sa Ventoline est vide, la pharmacie est fermée", "category": "medical", "need": "medicine", "urgency": 3}
+{"text": "Le concentrateur d'oxygène de mon père est en panne, il lui faut une bouteille d'oxygène rapidement", "category": "medical", "need": "oxygen", "urgency": 3}
+{"text": "Plus d'eau potable à la maison depuis deux jours, je cherche des bouteilles d'eau", "category": "essentials", "need": "water", "urgency": 2}
+{"text": "Famille de cinq personnes sans nourriture depuis hier soir", "category": "essentials", "need": "food", "urgency": 2}
+{"text": "Besoin de couches et de lingettes pour un nourrisson, quand vous pouvez", "category": "essentials", "need": "other_essential", "urgency": 1}
+{"text": "Coupure de courant chez moi depuis ce matin, le disjoncteur saute dès que je le remonte", "category": "energy", "need": "power_outage", "urgency": 2}
+{"text": "On cherche un groupe électrogène pour la fête du quartier samedi", "category": "energy", "need": "generator", "urgency": 1}
+{"text": "Je cherche quelqu'un pour m'aider à monter des courses lourdes au 4e étage, pas pressé", "category": "essentials", "need": "other_essential", "urgency": 1}
+{"text": "Ma voiture ne démarre plus devant l'école, les enfants sortent dans une heure", "category": "transport", "need": "breakdown", "urgency": 2}

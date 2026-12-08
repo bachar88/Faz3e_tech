@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+
+@font-face {
+  font-family: 'Faz3a Wordmark';
+  src: url('/fonts/faz3a-wordmark.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+
+@theme {
+  --color-*: initial;
+  --color-limewash: #f3f6f5;
+  --color-paper: #ffffff;
+  --color-ink: #13202b;
+  --color-ink-2: #5a6877;
+  --color-rule: #d6dee4;
+  --color-harbor: #0d7a71;
+  --color-water: #dce8e6;
+  --color-transport-1: #a7c9f3;
+  --color-transport-2: #3c80d4;
+  --color-transport-3: #1b4d96;
+  --color-medical-1: #f4a9a9;
+  --color-medical-2: #dc4f4f;
+  --color-medical-3: #9f1d29;
+  --color-essentials-1: #a9dcb3;
+  --color-essentials-2: #3c9f57;
+  --color-essentials-3: #1c6633;
+  --color-energy-1: #f6d58e;
+  --color-energy-2: #e39a1b;
+  --color-energy-3: #a3600b;
+  --color-glyph-on-light: #17202b;
+
+  --font-*: initial;
+  --font-sans: 'IBM Plex Sans Variable', 'IBM Plex Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+  --font-wordmark: 'Faz3a Wordmark', 'IBM Plex Sans Arabic', ui-sans-serif, sans-serif;
+
+  --text-*: initial;
+  --text-xs: 12px;
+  --text-xs--line-height: 1.5;
+  --text-sm: 13px;
+  --text-sm--line-height: 1.5;
+  --text-base: 15px;
+  --text-base--line-height: 1.5;
+  --text-lg: 19px;
+  --text-lg--line-height: 1.25;
+  --text-xl: 24px;
+  --text-xl--line-height: 1.25;
+  --text-xl--letter-spacing: -0.01em;
+  --text-2xl: 30px;
+  --text-2xl--line-height: 1.25;
+  --text-2xl--letter-spacing: -0.01em;
+  --text-3xl: 38px;
+  --text-3xl--line-height: 1.25;
+  --text-3xl--letter-spacing: -0.01em;
+
+  --radius-*: initial;
+  --radius-sheet: 20px;
+  --radius-control: 10px;
+  --radius-chip: 999px;
+
+  --shadow-*: initial;
+  --shadow-float: 0 1px 0 rgba(19, 32, 43, 0.06), 0 12px 32px -12px rgba(19, 32, 43, 0.22);
+
+  --breakpoint-*: initial;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 68.75rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-limewash);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-harbor);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility sr-only-focusable {
+  &:not(:focus):not(:focus-within) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+html [data-sonner-toaster][data-sonner-theme] {
+  font-family: var(--font-sans);
+  --normal-bg: var(--color-paper);
+  --normal-border: var(--color-rule);
+  --normal-text: var(--color-ink);
+  --border-radius: var(--radius-control);
+}
+html [data-sonner-toaster] [data-sonner-toast] {
+  transition: none;
+  box-shadow: var(--shadow-float);
+}
+html [data-sonner-toaster] [data-sonner-toast] [data-description] {
+  color: var(--color-ink-2);
+}
+html [data-sonner-toaster] [data-sonner-toast] [data-button] {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  border-radius: var(--radius-control);
+  font-size: var(--text-sm);
+  height: 28px;
+  padding: 0 12px;
+}

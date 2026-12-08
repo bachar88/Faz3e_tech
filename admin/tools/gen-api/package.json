@@ -1,0 +1,13 @@
+{
+  "name": "faz3a-gen-api",
+  "private": true,
+  "description": "Generates src/api/schema.d.ts from api/openapi.json. Separate because openapi-typescript needs the TypeScript 5 JS API, and the admin console itself builds with TypeScript 7.",
+  "type": "module",
+  "scripts": {
+    "gen": "openapi-typescript ../../../api/openapi.json -o ../../src/api/schema.d.ts"
+  },
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

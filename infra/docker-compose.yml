@@ -1,0 +1,55 @@
+name: faz3a
+
+services:
+  db:
+    image: postgis/postgis:17-3.7
+    environment:
+      POSTGRES_USER: faz3a
+      POSTGRES_PASSWORD: faz3a
+      POSTGRES_DB: faz3a
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    ports:
+      - "127.0.0.1:5433:5432"
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faz3a -d faz3a"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ../api
+    env_file: ../.env
+    command:
+      - uvicorn
+      - app.main:create_app
+      - --factory
+      - --host=0.0.0.0
+      - --port=8000
+      - --reload
+      - --reload-dir=app
+      - --loop=uvloop
+      - --http=httptools
+      - --ws-ping-interval=25
+    volumes:
+      - ../api:/app
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

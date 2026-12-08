@@ -1,0 +1,37 @@
+/* Preference text wraps independently of its switch, including long RTL labels. */
+.profile-view .setting-row {
+  gap: 16px;
+  cursor: pointer;
+}
+
+.profile-view .setting-copy {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  text-align: start;
+}
+
+.profile-view .setting-copy > strong,
+.profile-view .setting-copy > small {
+  display: block;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-view .setting-copy > strong {
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.profile-view .setting-copy > small {
+  font-size: .875rem;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+.profile-view .setting-row > .switch {
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+}

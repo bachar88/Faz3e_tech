@@ -1,0 +1,61 @@
+{
+  "name": "faz3a-admin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint",
+    "preview": "vite preview",
+    "phone": "npm run build && vite preview",
+    "typecheck": "tsc -b",
+    "fonts:wordmark": "bash scripts/subset-wordmark.sh",
+    "gen:api": "npm ci --prefix tools/gen-api --no-audit --no-fund --loglevel=error && npm --prefix tools/gen-api run gen --silent",
+    "perf": "node scripts/perf.mjs",
+    "e2e": "playwright test",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/ibm-plex-sans": "5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "5.3.0",
+    "@tanstack/react-query": "5.108.5",
+    "cmdk": "1.1.1",
+    "maplibre-gl": "6.21.0",
+    "openapi-fetch": "0.17.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.3",
+    "sonner": "2.0.8",
+    "uplot": "1.6.32",
+    "web-vitals": "6.2.3",
+    "workbox-window": "7.4.1",
+    "zustand": "5.1.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/reem-kufi": "5.3.0",
+    "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
+    "@types/geojson": "7946.0.16",
+    "@types/node": "24.19.4",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "axe-core": "4.14.1",
+    "lighthouse": "13.7.0",
+    "oxlint": "1.96.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "7.0.2",
+    "vite": "8.4.1",
+    "vite-plugin-pwa": "2.0.0",
+    "workbox-build": "7.4.1",
+    "workbox-expiration": "7.4.1",
+    "workbox-precaching": "7.4.1",
+    "workbox-routing": "7.4.1",
+    "workbox-strategies": "7.4.1",
+    "wrangler": "4.171.0"
+  },
+  "engines": {
+    "node": ">=22.22.0"
+  }
+}

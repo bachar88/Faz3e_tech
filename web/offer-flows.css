@@ -1,0 +1,64 @@
+/* Available help follows the same hierarchy and interaction language as requests. */
+.offer-flow-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.offer-flow-tags .official-source-label{margin:0}
+.offer-flow-kind{display:inline-flex;align-items:center;gap:6px;color:var(--primary);font-size:.875rem;line-height:1.5}
+.offer-flow-kind>.icon{width:18px;height:18px;flex-shrink:0}
+.offer-detail-photo{margin-top:22px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--surface-raised)}
+.offer-detail-photo>img{width:100%;height:auto;max-height:340px;display:block;object-fit:contain}
+.offer-area-symbol{display:flex;align-items:center;gap:13px;padding:17px 0;color:var(--ink)}
+.offer-area-symbol>.icon{width:25px;height:25px;color:var(--primary);flex-shrink:0}
+.offer-public-location .field-hint{font-size:.875rem;line-height:1.7}
+.offer-detail-view .detail-actions>p{font-size:1rem;line-height:1.8;color:var(--muted)}
+.offer-detail-view .sticky-action{width:100%}
+.offer-exchange-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;grid-template-areas:"status meeting" "person meeting" "chat manage" "demo manage";gap:20px;align-items:start}
+.offer-exchange-status{grid-area:status}
+.offer-exchange-person{grid-area:person}
+.offer-exchange-meeting{grid-area:meeting;min-width:0}
+.offer-exchange-chat{grid-area:chat;min-width:0;scroll-margin-top:90px}
+.offer-exchange-manage{grid-area:manage;display:flex;flex-direction:column;gap:9px}
+.offer-demo-controls{grid-area:demo}
+.offer-active-view .status-panel>p{font-size:1rem;line-height:1.8}
+.offer-active-view .status-heading h2{font-size:1.4rem;line-height:1.6;overflow-wrap:anywhere}
+.offer-active-view .flow-actions{align-items:stretch}
+.offer-active-view .btn{white-space:normal;text-align:center;min-height:48px}
+.offer-active-view .flow-meeting-copy{padding-top:4px}
+.offer-exchange-manage>.btn.danger{display:flex}
+.offer-exchange-manage>.field-hint{font-size:.875rem;line-height:1.7;text-align:center}
+.offer-active-view .flow-person-section .person-card{margin:0}
+.offer-activity-card .activity-card-header{gap:10px;flex-wrap:wrap}
+.offer-activity-card .status-label{margin-inline-start:auto}
+.status-label.available{color:var(--primary);background:var(--primary-soft)}
+.status-label.reserved{color:#E8BC65;background:#3F3625}
+.offer-meeting-address{font-size:1rem;line-height:1.8;padding:15px;border-radius:10px;background:var(--primary-soft);overflow-wrap:anywhere}
+.offer-detail-view .flow-description{padding-bottom:12px}
+.offer-active-view .saved-rating{line-height:1.7}
+.offer-active-view .saved-rating>span{display:block;margin-top:8px}
+.offer-reservation-note{font-size:.875rem;line-height:1.7;margin-top:6px}
+.rating-stars [data-offer-rating]{min-width:44px;min-height:48px}
+#offer-interest-form{display:flex;flex-direction:column;gap:8px}
+#offer-interest-form .field-error:empty{display:none}
+#offer-rating-error:empty{display:none}
+.offer-active-view .flow-request-description .offer-detail-photo{margin-top:13px}
+@media(max-width:760px){
+  .offer-exchange-layout{display:flex;flex-direction:column;gap:16px}
+  .offer-exchange-layout>*{width:100%;min-width:0}
+  .offer-exchange-status{order:1}
+  .offer-exchange-person{order:2}
+  .offer-exchange-meeting{order:3}
+  .offer-exchange-chat{order:4}
+  .offer-exchange-manage{order:5}
+  .offer-demo-controls{order:6}
+  .offer-active-view .page-heading h1{font-size:1.5rem;line-height:1.6}
+  .offer-active-view .status-heading h2{font-size:1.25rem}
+  .offer-detail-photo>img{max-height:260px}
+  .offer-active-view .panel,.offer-detail-view .panel{padding:20px}
+  .offer-active-view .flow-actions .btn{flex:1 1 130px}
+  .offer-exchange-manage{padding-block:3px 10px}
+  .offer-activity-card .activity-card-header .status-label{max-width:50%}
+}
+@media(max-width:370px){
+  .offer-active-view .panel,.offer-detail-view .panel{padding:17px}
+  .offer-active-view .flow-actions .btn{flex-basis:100%}
+  .offer-detail-photo>img{max-height:220px}
+  .offer-activity-card .activity-card-header .status-label{max-width:none}
+}

@@ -1,0 +1,23 @@
+FAZ3A — FULL WEBSITE SOURCE
+
+
+RUN LOCALLY
+1. Extract the ZIP.
+2. Open a terminal in the faz3a-website folder.
+3. Run: py -m http.server 8080 --directory web
+4. Open http://localhost:8080/ in your browser.
+
+No package installation or build step is required.
+Serve the site over HTTP instead of opening index.html directly, so SVG icons
+and all other assets load consistently.
+
+MAIN FILES
+- web/index.html: page shell
+- web/app.js: screens, interactions and sample data
+- web/styles.css and dist/refinements.css: styling and responsive layout
+- web/assets/: icons, Arabic wordmark font, Tunisian flag and Tunis map
+- web/vendor/: bundled Leaflet map library and license
+- README.md: prototype scope and project notes
+
+This is the complete frontend prototype. Requests and profile edits are saved
+in the browser's local storage. A production backend is not included.

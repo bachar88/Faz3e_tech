@@ -1,0 +1,77 @@
+name: faz3a-prod
+
+x-postgis: &postgis postgis/postgis:17-3.7
+
+services:
+  db:
+    image: *postgis
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: faz3a
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run make env-prod first}
+      POSTGRES_DB: faz3a
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/postgresql.conf:/etc/postgresql/postgresql.conf:ro
+    shm_size: 256mb
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U faz3a -d faz3a"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: ../api
+    image: faz3a-api:prod
+    restart: unless-stopped
+    env_file: ../.env.prod
+    environment:
+      FAZ3A_ENV: prod
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    stop_grace_period: 20s
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 20s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?put the tunnel token in .env.prod}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  backup:
+    image: *postgis
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: faz3a
+      PGDATABASE: faz3a
+      PGPASSWORD: ${POSTGRES_PASSWORD:?run make env-prod first}
+      TZ: Africa/Tunis
+    volumes:
+      - ./backup/backup.sh:/backup.sh:ro
+      - backups:/backups
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  backups:

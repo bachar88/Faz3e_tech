@@ -1,0 +1,39 @@
+{
+  "source": "OpenStreetMap Standard raster tiles",
+  "source_url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "attribution": "\u00a9 OpenStreetMap contributors",
+  "attribution_url": "https://www.openstreetmap.org/copyright",
+  "center": [
+    36.8065,
+    10.1815
+  ],
+  "bounds": [
+    [
+      36.78289206199065,
+      10.140380859375
+    ],
+    [
+      36.835668247244385,
+      10.206298828125
+    ]
+  ],
+  "tile_zoom": 15,
+  "tile_range": {
+    "x": [
+      17307,
+      17312
+    ],
+    "y": [
+      12773,
+      12778
+    ]
+  },
+  "size": [
+    1536,
+    1536
+  ],
+  "suggested_initial_zoom": 14,
+  "suggested_min_zoom": 13,
+  "suggested_max_zoom": 17,
+  "note": "Genuine raster basemap for Tunis. Precise labels become soft above zoom 15. Keep visible OSM attribution. Set maxBounds to bounds, maxBoundsViscosity to 1."
+}
