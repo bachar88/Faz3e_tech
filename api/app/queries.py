@@ -72,6 +72,10 @@ INSERT_ASSIGNMENT: Final[TextClause] = text(
 )
 
 TABLES: Final = (
+    "offer_ratings",
+    "offer_messages",
+    "offer_exchanges",
+    "offers",
     "reports",
     "ratings",
     "messages",

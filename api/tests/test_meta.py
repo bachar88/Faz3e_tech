@@ -98,6 +98,20 @@ def test_prod_refuses_the_turnstile_test_secret() -> None:
         make_settings(faz3a_env="prod", session_secret="s" * 40, cookie_secure=True)
 
 
+def test_prod_requires_a_real_sender_and_ai_provider() -> None:
+    ready = {
+        "faz3a_env": "prod",
+        "session_secret": "s" * 40,
+        "cookie_secure": True,
+        "turnstile_secret": "0x4AAAAAAA-real-secret",
+        "resend_api_key": "re_test",
+    }
+    with pytest.raises(ValidationError, match="EMAIL_FROM"):
+        make_settings(**ready, email_from="Faz3a <onboarding@resend.dev>")
+    with pytest.raises(ValidationError, match="AI provider"):
+        make_settings(**ready, email_from="Faz3a <no-reply@example.com>")
+
+
 async def test_json_is_gzipped_when_the_client_accepts_it(client: AsyncClient) -> None:
     compressed = await client.get("/meta", headers={"Accept-Encoding": "gzip"})
     assert compressed.status_code == 200

@@ -5,9 +5,10 @@
 The same pages run on the real backend when `config.js` says `live: true`. The Render image
 (infra/render/Dockerfile) serves this folder at `/`, the admin console at `/admin/` and the API
 at `/api`, and writes that `config.js` (with the Turnstile site key). `live.js` then replaces the
-sample data with the API: email-code sign-in, nearby pins on an OpenStreetMap map of Tunisia,
-posting a request, accepting one, the private chat in real time, confirming and rating.
-Offers ("معاونة متوفّرة") and the demo scenarios have no backend yet, so live mode hides them.
+sample data with the API: account sign-in, nearby pins on an OpenStreetMap map of Tunisia,
+posting a request, accepting one, private chat, confirming and rating. `live-offers.js`
+connects the available-help screens to persistent offer, reservation, chat and rating endpoints.
+Offer updates are checked while the relevant page is open. Demo scenarios stay hidden in live mode.
 Anywhere else (Vercel, `py -m http.server`), `config.js` says `live: false` and this stays the
 prototype below.
 

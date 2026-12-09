@@ -27,8 +27,8 @@ services:
         sync: false
       - key: RESEND_API_KEY
         sync: false
-      - key: EMAIL_FROM # onboarding@resend.dev works until a domain is verified
-        value: Faz3a <onboarding@resend.dev>
+      - key: EMAIL_FROM # Use an address on your verified Resend sending domain
+        sync: false
       - key: TURNSTILE_SECRET
         sync: false
       - key: VITE_TURNSTILE_SITEKEY

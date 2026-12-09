@@ -59,8 +59,8 @@ function renderNearbyResults() {
   document.getElementById('result-count').textContent = kind === 'loading' ? '…' : items.length;
   document.getElementById('map-count-label').textContent = kind === 'loading' ? 'نحضّرو في الحومة' : `${items.length} ${items.length === 1 ? 'طلب' : 'طلبات'} قريب منك`;
   const mapState = document.getElementById('map-state');
-  mapState.hidden = kind === 'normal';
-  mapState.innerHTML = kind === 'normal' ? '' : nearbyStateMarkup(kind, true);
+  mapState.hidden = true;
+  mapState.innerHTML = '';
   document.querySelector('.map-panel').dataset.state = kind;
   updateMapMarkers(); renderMapPreview();
 }

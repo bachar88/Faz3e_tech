@@ -78,6 +78,8 @@ async def user_for_google(db: AsyncSession, sub: str, email: str | None) -> User
 
 _ME_EXTRAS = text("""
 SELECT hs.available, hs.skills, hs.default_radius_m,
+       ((SELECT count(*) FROM ratings r WHERE r.helper_id = :id)
+        + (SELECT count(*) FROM offer_ratings r WHERE r.subject_id = :id)) AS rating_count,
        (SELECT count(*) FROM push_subscriptions p WHERE p.user_id = :id) AS push_devices,
        COALESCE((
          SELECT json_agg(json_build_object(
@@ -108,6 +110,7 @@ async def load_me(db: AsyncSession, user: User) -> Me:
         trust_level=user.trust_level,
         confirmed_helps=user.confirmed_helps,
         rating=round(user.rating, 2),
+        rating_count=extras.rating_count,
         helper=HelperSettings(
             available=bool(extras.available),
             skills=list(extras.skills or []),

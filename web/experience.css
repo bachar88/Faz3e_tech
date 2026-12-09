@@ -31,6 +31,7 @@ input::placeholder, textarea::placeholder { direction: rtl; text-align: right; }
 .state-card .btn { min-height: 44px; }
 .state-actions { display: flex; flex-wrap: wrap; gap: 7px 14px; justify-content: center; align-items: center; }
 .map-state { position: absolute; z-index: 23; inset: 0; display: grid; place-items: center; background: #111B1F4D; padding: 14px 14px 82px; }
+.map-state[hidden] { display: none; }
 .map-state .state-card { width: 100%; max-width: 340px; box-shadow: var(--shadow); margin: 0; padding: 19px 17px; }
 .map-panel[data-state="empty"] .map-tools, .map-panel[data-state="error"] .map-tools, .map-panel[data-state="loading"] .map-tools { visibility: hidden; }
 .map-panel[data-state="empty"] .map-privacy, .map-panel[data-state="error"] .map-privacy, .map-panel[data-state="loading"] .map-privacy { visibility: hidden; }

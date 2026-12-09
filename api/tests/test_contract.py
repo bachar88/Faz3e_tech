@@ -62,6 +62,9 @@ def test_dev_routes_are_not_mounted_in_prod() -> None:
             cookie_secure=True,
             turnstile_secret="0x" + "a" * 30,
             resend_api_key="re_test",
+            email_from="Faz3a <no-reply@example.com>",
+            ai_provider="groq",
+            groq_api_key="gsk_test",
         )
     )
     paths = {path for path, _, _ in _api_routes(prod)}
@@ -97,6 +100,9 @@ def test_meta_says_prod_has_no_dev_tools() -> None:
         cookie_secure=True,
         turnstile_secret="0x" + "a" * 30,
         resend_api_key="re_test",
+        email_from="Faz3a <no-reply@example.com>",
+        ai_provider="groq",
+        groq_api_key="gsk_test",
     )
     assert build_meta(prod).dev_tools is False
 
@@ -112,6 +118,8 @@ async def test_pins_rejects_a_bad_bbox(member: AsyncClient, bbox: str) -> None:
 
 
 async def test_every_get_route_answers(app: FastAPI, member: AsyncClient, db: AsyncEngine) -> None:
+    from tests.test_offers import body as offer_body
+
     posted = await member.post("/requests", json=_request_body())
     assert posted.status_code == 201, posted.text
     simulated = make_client(app)
@@ -132,15 +140,22 @@ async def test_every_get_route_answers(app: FastAPI, member: AsyncClient, db: As
         },
     )
     assert org.status_code == 201, org.text
+    offered = await member.post("/offers", json=offer_body())
+    assert offered.status_code == 201, offered.text
+    interested = await simulated.post(f"/offers/{offered.json()['id']}/interest", json={})
+    assert interested.status_code == 201, interested.text
     path_values = {
         "request_id": posted.json()["id"],
         "org_id": org.json()["id"],
         "alert_id": "101",
         "report_id": "1",
         "nickname": "SandFox",
+        "offer_id": offered.json()["id"],
+        "exchange_id": interested.json()["exchange"]["id"],
     }
     queries = {
         "/pins": {"bbox": GRAND_TUNIS},
+        "/offers": {"lat": "36.8065", "lon": "10.1815"},
         "/geo/search": {"q": "Tunis"},
         "/admin/metrics/latency": {"route": "GET /pins"},
     }

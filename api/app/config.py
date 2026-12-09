@@ -78,6 +78,12 @@ class Settings(BaseSettings):
                 raise ValueError("TURNSTILE_SECRET must be a real secret in prod, not a test key")
             if not self.resend_api_key:
                 raise ValueError("RESEND_API_KEY is required in prod: email codes are never logged")
+            if "@" not in self.email_from or any(
+                marker in self.email_from for marker in ("resend.dev", "localhost", "<domain>")
+            ):
+                raise ValueError("EMAIL_FROM must use your verified sending domain in prod")
+            if not self.ai_endpoint.configured:
+                raise ValueError("The selected AI provider needs its credentials in prod")
         return self
 
     @property

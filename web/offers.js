@@ -96,7 +96,7 @@ function rememberOfferPosition() {
 }
 function filteredOffers() {
   const q = offerBrowse.search.trim().toLowerCase();
-  return (state.offers || []).filter(o => o.status === 'available' && o.expiresAt > Date.now()
+  return (state.offers || []).filter(o => o.status === 'available' && o.interest?.status !== 'pending' && o.expiresAt > Date.now()
     && (offerBrowse.category === 'all' || o.category === offerBrowse.category)
     && (offerBrowse.kind === 'all' || o.kind === offerBrowse.kind)
     && offerDistance(o) <= ui.radius

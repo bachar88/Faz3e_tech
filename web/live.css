@@ -5,9 +5,7 @@ body.live-mode .scenario-entry,
 body.live-mode [data-action="reset-demo"],
 body.live-mode [data-action="about-demo"],
 body.live-mode .auth-demo-note,
-body.live-mode .verify-card,
-body.live-mode a[href="#nearby/offers"],
-body.live-mode a[href="#offer/new"] { display: none !important; }
+body.live-mode .verify-card { display: none !important; }
 
 .live-boot { margin: 12vh auto 0; max-width: 420px; text-align: center; }
 .live-turnstile:empty { display: none; }
@@ -29,3 +27,12 @@ body.live-mode a[href="#offer/new"] { display: none !important; }
 .live-auth-links { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 8px; }
 .live-password .panel-heading { display: flex; align-items: center; gap: 8px; }
 .live-password form { margin-top: 10px; }
+.live-pin-notice { position: fixed; z-index: 1100; top: calc(var(--header-height, 70px) + 14px); inset-inline-end: 16px; display: flex; align-items: center; width: min(380px, calc(100vw - 32px)); background: var(--surface-raised); color: var(--ink); border: 1px solid var(--primary); border-radius: 12px; box-shadow: 0 12px 32px #0008; }
+.live-pin-notice a { display: flex; align-items: center; gap: 11px; flex: 1; min-width: 0; padding: 13px; color: inherit; text-decoration: none; }
+.live-pin-notice a > span:nth-child(2) { display: grid; gap: 3px; min-width: 0; font-size: .8125rem; }
+.live-pin-notice strong { color: var(--primary); font-size: .875rem; }
+.live-pin-notice-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.live-pin-notice-icon { display: grid; place-items: center; width: 34px; height: 34px; flex: none; color: var(--primary); background: var(--primary-soft); border-radius: 9px; }
+.live-pin-notice .icon { width: 18px; height: 18px; }
+.live-pin-notice button { flex: none; border: 0; background: none; color: var(--muted); padding: 13px; cursor: pointer; }
+.live-pin-notice :is(a, button):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

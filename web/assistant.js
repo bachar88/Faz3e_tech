@@ -1,6 +1,6 @@
 'use strict';
 
-/* Frontend-only beta assistant. It writes a draft for the request form; nothing is sent anywhere. */
+/* The prototype drafts locally. Live mode sends typed and suggested requests through the API. */
 
 const AI_TOPICS = [
   { words: ['عجلة', 'كريك', 'بيسكلا', 'بيسكليت', 'سلسلة', 'ميكانيك', 'كرهبة', 'طوموبيل'], category: 'transport', title: 'معاونة في التصليح' },
@@ -133,9 +133,9 @@ function openAssistant() {
     </div>
     <div class="ai-panel" data-ai-panel="talk" hidden>
       <button type="button" class="ai-mic" data-ai="listen">${icon('volume-2')}<span>اضغط و احكي</span></button>
-      <p class="field-hint">${icon('info')}تجربة: نسمعو جملة مثال و نعبّيوها ليك.</p>
+      <p class="field-hint">${icon('info')}${window.FAZ3A_CONFIG?.live ? 'احكي طلبك، و المساعد يحضّرلك مسوّدة.' : 'تجربة: نسمعو جملة مثال و نعبّيوها ليك.'}</p>
     </div>
-    <p class="ai-disclaimer">${icon('lock')}المساعد ما ينشرش الطلب وحدو، و ما يبعثش معلوماتك لأي جهة.</p>
+    <p class="ai-disclaimer">${icon('lock')}${window.FAZ3A_CONFIG?.live ? 'كلامك يتبعث لمزوّد الذكاء الاصطناعي باش يحضّر المسوّدة. إنت اللي تثبّت و تنشر.' : 'المساعد ما ينشرش الطلب وحدو، و ما يبعثش معلوماتك لأي جهة.'}</p>
   </div>`, `<button class="btn secondary" data-action="close-modal">نرجع</button><button class="btn primary" data-ai="apply" disabled>${icon('check')}عبّي الطلب بيا</button>`, 'ai-sheet');
   aiAddMessage('bot', 'أهلا! أنا مساعد فزعة. قلّي شنوة صار و شنوة تستحق، و أنا نجهّزلك الطلب في ثواني.');
 }
@@ -147,6 +147,7 @@ document.addEventListener('click', event => {
   if (trigger.dataset.aiSuggest) {
     const item = AI_SUGGESTIONS.find(entry => entry.id === trigger.dataset.aiSuggest);
     if (!item) return;
+    if (window.FAZ3A_CONFIG?.live) { aiSend(item.draft.description); return; }
     aiAddMessage('user', item.label);
     aiPendingDraft = { ...item.draft };
     aiEnableApply();

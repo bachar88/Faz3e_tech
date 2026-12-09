@@ -54,7 +54,8 @@
     code_expired: 'الكود وفى وقتو. اطلب كود جديد.',
     email_taken: 'الإيميل هذا عندو حساب. ادخل بكلمة السر، ولا بكود في الإيميل كان نسيتها.',
     bad_credentials: 'الإيميل ولا كلمة السر غالطين.',
-    validation_error: 'فمّا معلومة موش صحيحة. ثبّت وعاود.'
+    validation_error: 'فمّا معلومة موش صحيحة. ثبّت وعاود.',
+    ai_unavailable: 'المساعد الذكي موش متاح توا. عاود جرّب بعد شوية.'
   };
   const errorText = error => ERRORS[error?.code] || 'صار مشكل. جرّب مرّة أخرى.';
 
@@ -217,6 +218,9 @@
     if (live.me) {
       state.profile.nickname = live.me.nickname;
       state.profile.confirmed = live.me.confirmed_helps;
+      state.profile.rating = live.me.rating;
+      state.profile.ratingCount = live.me.rating_count;
+      state.profile.trustLevel = live.me.trust_level;
       state.profile.available = live.me.helper?.available ?? state.profile.available;
     }
   }
@@ -231,18 +235,25 @@
   }
   function boxAround([lat, lon]) { return [Math.max(-180, lon - 1.4), Math.max(-90, lat - 1.4), Math.min(180, lon + 1.4), Math.min(90, lat + 1.4)]; }
   function inside(box, [lat, lon], margin = 0.4) { return box && lon > box[0] + margin && lon < box[2] - margin && lat > box[1] + margin && lat < box[3] - margin; }
+  let pinsLoadId = 0;
   async function loadPins(center = mapCenter) {
+    const loadId = ++pinsLoadId;
     const box = boxAround(center);
     const data = await call('GET', `/pins?bbox=${box.map(n => n.toFixed(4)).join(',')}`);
+    if (loadId !== pinsLoadId) return false;
     live.pins.clear();
     for (const feature of data.features) if (feature.properties.status === 'open') live.pins.set(feature.id, feature.properties);
     live.box = box;
     sendSocket({ type: 'view', bbox: box });
+    return true;
   }
   async function refreshNearby(center) {
+    const loadId = pinsLoadId + 1;
     demo.nearby = 'loading';
     if (route() === 'nearby') renderNearbyResults();
-    try { await loadPins(center); demo.nearby = 'normal'; } catch { demo.nearby = 'error'; }
+    try { await loadPins(center); if (loadId === pinsLoadId) demo.nearby = 'normal'; }
+    catch { if (loadId === pinsLoadId) demo.nearby = 'error'; }
+    if (loadId !== pinsLoadId) return;
     rebuild();
     if (route() === 'nearby') renderNearbyResults();
   }
@@ -308,9 +319,33 @@
     taken: 'الطلب هذا لقى شكون يعاون.',
     no_helper_yet: 'مازال ما لقينا حتى معاون. نوسّعو البحث شوية.'
   };
+  let pinNoticeTimer;
+  const noticedPins = new Set();
+  function showPinNotice(request) {
+    if (!request?.id || noticedPins.has(request.id) || live.mine.get(request.id)?.my_role === 'author') return;
+    noticedPins.add(request.id);
+    let notice = document.getElementById('live-pin-notice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'live-pin-notice';
+      notice.className = 'live-pin-notice';
+      notice.addEventListener('click', event => {
+        if (event.target.closest('[data-dismiss-pin-notice], a')) notice.remove();
+      });
+      document.body.append(notice);
+    }
+    notice.innerHTML = `<a href="#request/${esc(request.id)}" aria-label="شوف طلب المعاونة: ${esc(request.title)}"><span class="live-pin-notice-icon">${icon('map-pin')}</span><span><strong>طلب معاونة جديد قريب منك</strong><span class="live-pin-notice-title" dir="auto">${esc(request.title)}</span></span>${icon('chevron-left')}</a><button type="button" data-dismiss-pin-notice aria-label="سكّر التنبيه">${icon('x')}</button>`;
+    clearTimeout(pinNoticeTimer);
+    pinNoticeTimer = setTimeout(() => notice.remove(), 9000);
+  }
   async function onEvent(event) {
     if (event.type === 'pin.created' || event.type === 'pin.updated') {
       if (event.pin.status === 'open') live.pins.set(event.pin.id, event.pin); else live.pins.delete(event.pin.id);
+      if (event.type === 'pin.created' && live.me && kmFrom(event.pin.lat, event.pin.lon) <= 10) {
+        call('GET', `/requests/${event.pin.id}`).then(request => {
+          if (request.author?.nickname !== live.me?.nickname) showPinNotice(request);
+        }).catch(() => {});
+      }
       if (live.full.get(event.pin.id)) live.full.set(event.pin.id, { ...live.full.get(event.pin.id), ...event.pin });
       if (live.mine.has(event.pin.id)) live.mine.set(event.pin.id, { ...live.mine.get(event.pin.id), ...event.pin });
       scheduleRebuild(event.pin.id);
@@ -345,7 +380,7 @@
     } else if (event.type === 'alert.created') {
       const request = event.alert.request;
       live.full.set(request.id, request);
-      toast(`طلب معاونة قريب منك: ${request.title}`);
+      showPinNotice(request);
       scheduleRebuild(request.id);
     }
   }
@@ -419,12 +454,10 @@
     clearTimeout(save.timer);
     save.timer = setTimeout(() => syncHelper(), 800);
   };
-  nearbyModeLinks = () => '';
   flowDemoControls = () => '';
   const baseRender = render;
   render = function liveRender() {
     const current = route();
-    if (current === 'nearby/offers' || current.startsWith('offer/')) { location.replace('#nearby'); return; }
     if (current.startsWith('request/edit/')) { location.replace(`#active/${current.slice(13)}`); return; }
     if (live.watching && current !== `active/${live.watching}`) watch(null);
     baseRender();
@@ -562,6 +595,8 @@
   async function logout() {
     try { await call('POST', '/auth/logout'); } catch { /* The cookie may already be gone. */ }
     live.me = null; live.mine.clear(); live.messages.clear();
+    clearTimeout(pinNoticeTimer);
+    document.getElementById('live-pin-notice')?.remove();
     resetAuthState(); reconnectSocket(); rebuild(); closeModal();
     navigate('nearby');
     toast('خرجت من حسابك.');
@@ -886,10 +921,12 @@
       event.preventDefault(); event.stopImmediatePropagation();
       const data = new FormData(event.target), nickname = String(data.get('nickname') || '').trim();
       if (nickname.length < 2) { document.getElementById('profile-nickname')?.focus(); return; }
-      state.profile.bio = String(data.get('bio') || '').trim();
+      const bio = String(data.get('bio') || '').trim();
       const button = event.target.querySelector('[type="submit"]') || document.querySelector('.modal-footer .btn.primary');
       act(button, () => nickname === live.me.nickname ? live.me : call('PATCH', '/me', { nickname }), me => {
         live.me = { ...live.me, ...me }; state.profile.nickname = live.me.nickname;
+        state.profile.bio = bio;
+        save();
         closeModal(); renderProfile(); toast('حسابك تبدّل.');
       });
     }
@@ -1027,28 +1064,54 @@
   renderProfile = function liveRenderProfileWithPush(...args) { renderProfileWithPush(...args); showPushState(); };
 
   // ---------------------------------------------------------------- assistant (AI draft)
-  aiSend = async function liveAiSend() {
+  let aiBusy = false;
+  aiSend = async function liveAiSend(suggestedText) {
+    if (aiBusy) return;
     const input = document.getElementById('ai-input');
     if (!input) return;
-    const text = input.value.trim();
+    const text = String(suggestedText || input.value).trim();
     if (!text) { input.focus(); return; }
     input.value = '';
     aiAddMessage('user', text);
-    let found = null;
-    if (live.me) {
-      try {
-        const result = await call('POST', '/ai/draft', { text: text.slice(0, 500) });
-        live.aiNeed = { category: result.category, need: result.need };
-        found = {
-          draft: { category: result.category, title: result.title.slice(0, 75), description: text, urgency: URGENCY_OF[result.urgency] || 'today' },
-          reply: `فهمت. حضّرتلك طلب في «${CATEGORIES[result.category].label}» (${NEEDS[result.need]?.label || ''}) بالعنوان «${result.title}». زيد بلاصة التلاقي، ثبّت، و انشر.`
-        };
-      } catch { /* No AI key, too slow or signed out: the local helper answers. */ }
+    aiPendingDraft = null;
+    const apply = document.querySelector('[data-ai="apply"]');
+    if (apply) apply.disabled = true;
+    if (!live.me) { aiAddMessage('bot', 'ادخل لحسابك باش تستعمل المساعد الذكي.'); return; }
+    aiBusy = true;
+    const send = document.querySelector('#ai-form button[type="submit"]');
+    if (send) send.disabled = true;
+    try {
+      const result = await call('POST', '/ai/draft', { text: text.slice(0, 500) });
+      live.aiNeed = { category: result.category, need: result.need };
+      aiPendingDraft = { category: result.category, title: result.title.slice(0, 75), description: text, urgency: URGENCY_OF[result.urgency] || 'today' };
+      aiEnableApply();
+      aiAddMessage('bot', `فهمت. حضّرتلك طلب في «${CATEGORIES[result.category].label}» (${NEEDS[result.need]?.label || ''}) بالعنوان «${result.title}». زيد بلاصة التلاقي، ثبّت، و انشر.`);
+    } catch (error) {
+      aiAddMessage('bot', errorText(error));
+    } finally {
+      aiBusy = false;
+      if (send?.isConnected) send.disabled = false;
     }
-    found ||= aiDraftFromText(text);
-    aiPendingDraft = found.draft;
-    aiEnableApply();
-    aiAddMessage('bot', found.reply);
+  };
+  aiTalk = function liveAiTalk(button) {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) { aiAddMessage('bot', 'المتصفّح هذا ما يدعمش الإملاء الصوتي. تنجم تكتب طلبك.'); return; }
+    if (button.dataset.listening) return;
+    const recognition = new Recognition();
+    recognition.lang = 'ar-TN';
+    recognition.interimResults = false;
+    button.dataset.listening = 'true';
+    button.classList.add('listening');
+    button.querySelector('span').textContent = 'نسمعو فيك…';
+    recognition.onresult = event => aiSend(event.results[0][0].transcript);
+    recognition.onerror = () => aiAddMessage('bot', 'ما نجّمناش نسمعو طلبك. جرّب مرّة أخرى ولا اكتب الطلب.');
+    recognition.onend = () => {
+      button.classList.remove('listening');
+      delete button.dataset.listening;
+      button.querySelector('span').textContent = 'اضغط و احكي';
+    };
+    try { recognition.start(); }
+    catch { recognition.onend(); aiAddMessage('bot', 'ما نجّمناش نشغّلو الميكروفون. اكتب طلبك.'); }
   };
 
   // ---------------------------------------------------------------- emergencies and reports

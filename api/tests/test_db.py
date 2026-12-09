@@ -35,13 +35,13 @@ async def test_migration_goes_up_and_down_cleanly() -> None:
         try:
             await asyncio.to_thread(command.upgrade, config, "head")
             async with engine.connect() as conn:
-                assert await _tables(conn) == set(TABLES)
+                assert await _tables(conn) == set(TABLES) | {"vapid_keys"}
             await asyncio.to_thread(command.downgrade, config, "base")
             async with engine.connect() as conn:
                 assert await _tables(conn) == set()
             await asyncio.to_thread(command.upgrade, config, "head")
             async with engine.connect() as conn:
-                assert await _tables(conn) == set(TABLES)
+                assert await _tables(conn) == set(TABLES) | {"vapid_keys"}
         finally:
             await engine.dispose()
     finally:

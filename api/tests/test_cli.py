@@ -11,6 +11,7 @@ from app.config import Settings
 FILLED_BY_HAND = {
     "RESEND_API_KEY": "re_live_key",
     "TURNSTILE_SECRET": "0x4AAAAAAA-real-secret",
+    "GROQ_API_KEY": "gsk_test",
     "TUNNEL_TOKEN": "eyJhIjoi-token",
 }
 

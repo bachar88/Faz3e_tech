@@ -48,6 +48,7 @@ class Me(BaseModel):
     trust_level: TrustLevel
     confirmed_helps: int
     rating: float
+    rating_count: int
     helper: HelperSettings
     push_devices: int = Field(description="Devices subscribed to Web Push.")
     orgs: list[OrgMine] = Field(description="Organizations you registered, with their status.")

@@ -131,6 +131,11 @@ def test_a_long_title_is_cut_at_a_word() -> None:
     assert not draft.title.endswith(" ")
 
 
+def test_a_numeric_confidence_string_is_normalized() -> None:
+    draft = parse_draft(json.dumps({**VALID, "confidence": "0.95"}))
+    assert draft.confidence == 0.95
+
+
 async def test_a_slow_draft_is_a_503_after_the_timeout(
     app: FastAPI, person: tuple[AsyncClient, dict[str, Any]]
 ) -> None:

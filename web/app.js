@@ -154,9 +154,10 @@ function pageHeading(title, subtitle, back = 'nearby') { return `<div class="pag
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const VERIFY_GOVERNORATES = ['تونس', 'أريانة', 'بن عروس', 'منوبة', 'نابل', 'سوسة', 'صفاقس', 'المهدية', 'بنزرت', 'أخرى'];
 
-function profileRating(p) { return Math.min(5, 3 + (Number(p.confirmed) || 0) * 0.21); }
+function profileRating(p) { return Number(p.ratingCount) > 0 ? Number(p.rating) : null; }
 
 function profileStars(value) {
+  if (value === null) return '<span class="rating-stars">مازال ما فمّاش تقييمات</span>';
   const filled = Math.round(value);
   return `<span class="rating-stars" role="img" aria-label="التقييم ${value.toFixed(1)} من 5 نجوم">${Array.from({ length: 5 }, (_, index) => `<span class="rating-star${index < filled ? ' is-on' : ''}">${icon('star')}</span>`).join('')}<span class="rating-value">${value.toFixed(1)}</span></span>`;
 }
@@ -166,7 +167,7 @@ function profileVerification(p) {
 }
 
 function profileTrustCard(p, rating) {
-  const level = Number(p.confirmed) >= 12 ? 3 : Number(p.confirmed) >= 5 ? 2 : 1;
+  const level = p.trustLevel ?? (Number(p.confirmed) >= 12 ? 3 : Number(p.confirmed) >= 5 ? 2 : 1);
   return `<div class="trust-card">
     <div class="trust-top"><span class="trust-emblem">${icon('shield-check')}</span><div class="trust-copy"><strong>رصيد الثقة</strong><span>يكبر بالمعاونات المؤكّدة و آراء الجيران</span></div><span class="trust-level">${icon('star')}مستوى ${level}</span></div>
     ${profileStars(rating)}
@@ -337,7 +338,7 @@ document.addEventListener('click', event => {
     if (target.dataset.guide === 'privacy') { showPrivacy(); return; }
     const answers = {
       ask: 'اضغط على «نستحق معاونة»، اختار النوع وفسّر شنوة تستحق. زيد حومتك وبلاصة التلاقي الخاصة، وبعد راجع الطلب وانشرو. تنجم تحفظو وتكمّلو بعد، ولا تبدّلو وهو مازال محلول.',
-      help: 'حلّ طلب قريب واقرا شنوة مطلوب. ابعث عرض معاونة كي تنجم تعاون. كي صاحب الطلب يأكّدك، تلقى بلاصة التلاقي والمحادثة في «نشاطي».',
+      help: window.FAZ3A_CONFIG?.live ? 'حلّ طلب قريب واقرا شنوة مطلوب. كي تقبل المعاونة، تلقى بلاصة التلاقي والمحادثة في «نشاطي».' : 'حلّ طلب قريب واقرا شنوة مطلوب. ابعث عرض معاونة كي تنجم تعاون. كي صاحب الطلب يأكّدك، تلقى بلاصة التلاقي والمحادثة في «نشاطي».',
       offer: 'من قريب ليا، اختار معاونة متوفّرة وبعد نعرض معاونة. زيد الحاجة ولا الوقت اللي تنجم تعاون بيه، ووقتاش العرض يوفى. كي يوصلك طلب، إنت تأكّد شكون باش تعاونو.',
       trust: 'المعاونات المؤكّدة وآراء الناس يعاونوك تتعرّف على المعاون. الاهتمامات اللي يختارهم الشخص ما يثبتوش تأهيل مهني.'
     };

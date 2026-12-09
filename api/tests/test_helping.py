@@ -287,6 +287,9 @@ async def test_confirming_closes_the_request_and_raises_trust(
     assert [h.stars for h in helper_view.helpers] == [None], "only the author sees ratings"
     [(stored,)] = await query(db, "SELECT rating FROM users WHERE nickname = 'Helper00'")
     assert abs(stored - (5 * 4.0 + 5) / 6) < 1e-5
+    helper_profile = (await helper.get("/me")).json()
+    assert helper_profile["rating_count"] == 1
+    assert helper_profile["rating"] == round(stored, 2)
     kinds = [
         row[0]
         for row in await query(

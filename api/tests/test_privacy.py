@@ -48,6 +48,8 @@ async def _private_author(app: FastAPI, engine: AsyncEngine) -> tuple[AsyncClien
 async def test_no_get_route_or_live_event_reveals_private_data(
     app: FastAPI, db: AsyncEngine, events: Events
 ) -> None:
+    from tests.test_offers import body as offer_body
+
     author, author_me = await _private_author(app, db)
     posted = await author.post(
         "/requests",
@@ -76,6 +78,20 @@ async def test_no_get_route_or_live_event_reveals_private_data(
     assert (await author.post(f"/requests/{request_id}/renew")).status_code == 200
     message = {"body": "I'm in front of the pharmacy, blue door."}
     assert (await author.post(f"/requests/{request_id}/messages", json=message)).status_code == 201
+    offer = await author.post(
+        "/offers",
+        json={
+            **offer_body(),
+            "lat": EXACT[1],
+            "lon": EXACT[0],
+            "meeting": "Private bakery side door",
+        },
+    )
+    assert offer.status_code == 201, offer.text
+    recipient = make_client(app)
+    await sign_in(recipient, "OfferPrivacyRecipient")
+    interest = await recipient.post(f"/offers/{offer.json()['id']}/interest", json={})
+    assert interest.status_code == 201, interest.text
     async with db.begin() as conn:
         await conn.execute(
             text("""
@@ -92,6 +108,7 @@ async def test_no_get_route_or_live_event_reveals_private_data(
         Secret("AuthorHeron's user id", text=author_me["id"]),
         Secret("AuthorHeron's help zone", point=ZONE),
         Secret("AuthorHeron's last-seen position", point=SEEN),
+        Secret("the offer's private meeting point", text="Private bakery side door"),
     ]
     values = {
         "request_id": request_id,
@@ -99,9 +116,12 @@ async def test_no_get_route_or_live_event_reveals_private_data(
         "alert_id": "1",
         "report_id": "1",
         "nickname": "AuthorHeron",
+        "offer_id": offer.json()["id"],
+        "exchange_id": interest.json()["exchange"]["id"],
     }
     queries = {
         "/pins": {"bbox": "9.9,36.6,10.45,37.0"},
+        "/offers": {"lat": "36.81", "lon": "10.18"},
         "/geo/search": {"q": "Menzah"},
         "/admin/metrics/latency": {"route": "GET /pins"},
     }

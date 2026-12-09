@@ -18,7 +18,7 @@ DRAFT_SCHEMA: Final[dict[str, Any]] = {
         "need": {"type": "string", "enum": list(NEED_IDS)},
         "urgency": {"type": "integer", "enum": list(URGENCIES)},
         "title": {"type": "string"},
-        "confidence": {"type": "number"},
+        "confidence": {"type": ["number", "string"]},
     },
     "required": ["category", "need", "urgency", "title", "confidence"],
     "additionalProperties": False,
@@ -54,10 +54,16 @@ def parse_draft(content: str | None) -> Draft:
     if not isinstance(data, dict) or set(data) != set(DRAFT_SCHEMA["properties"]):
         raise InvalidDraftError("not the draft object")
     confidence = data["confidence"]
+    if isinstance(confidence, str):
+        try:
+            confidence = float(confidence)
+        except ValueError as error:
+            raise InvalidDraftError("confidence is not a number") from error
     if isinstance(confidence, bool) or not isinstance(confidence, int | float):
         raise InvalidDraftError("confidence is not a number")
     if not math.isfinite(confidence):
         raise InvalidDraftError("confidence is not finite")
+    data["confidence"] = confidence
     try:
         draft = Draft.model_validate({**data, "title": _title(data["title"])}, strict=False)
     except ValidationError as error:

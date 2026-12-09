@@ -45,6 +45,7 @@ from app.routers import (
     geo,
     me,
     meta,
+    offers,
     orgs,
     pins,
     push,
@@ -162,7 +163,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.add_middleware(ServerTimingMiddleware, registry=registry, origins=settings.cors_origins)
     install_error_handlers(app)
-    for module in (meta, push, auth, me, pins, requests, alerts, orgs, reports, admin, ai, geo, ws):
+    for module in (
+        meta,
+        push,
+        auth,
+        me,
+        pins,
+        requests,
+        offers,
+        alerts,
+        orgs,
+        reports,
+        admin,
+        ai,
+        geo,
+        ws,
+    ):
         app.include_router(module.router)
     if settings.is_dev:
         app.include_router(dev.router)

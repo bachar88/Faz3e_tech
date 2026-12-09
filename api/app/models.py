@@ -222,6 +222,66 @@ class Rating(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Offer(Base):
+    __tablename__ = "offers"
+
+    id: Mapped[UUID] = _uuid_pk()
+    owner_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    kind: Mapped[str]
+    category: Mapped[str]
+    title: Mapped[str]
+    description: Mapped[str]
+    area_label: Mapped[str]
+    lat: Mapped[float]
+    lon: Mapped[float]
+    private_lat: Mapped[float]
+    private_lon: Mapped[float]
+    meeting: Mapped[str]
+    condition: Mapped[str] = mapped_column(server_default=text("'good'"))
+    availability: Mapped[str] = mapped_column(server_default=text("''"))
+    photo: Mapped[str] = mapped_column(server_default=text("''"))
+    status: Mapped[str] = mapped_column(server_default=text("'available'"))
+    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OfferExchange(Base):
+    __tablename__ = "offer_exchanges"
+
+    id: Mapped[UUID] = _uuid_pk()
+    offer_id: Mapped[UUID] = mapped_column(ForeignKey("offers.id", ondelete="CASCADE"))
+    recipient_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str] = mapped_column(server_default=text("''"))
+    status: Mapped[str] = mapped_column(server_default=text("'pending'"))
+    completion_requested: Mapped[bool] = mapped_column(server_default=false())
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OfferMessage(Base):
+    __tablename__ = "offer_messages"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    exchange_id: Mapped[UUID] = mapped_column(ForeignKey("offer_exchanges.id", ondelete="CASCADE"))
+    sender_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    body: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OfferRating(Base):
+    __tablename__ = "offer_ratings"
+
+    exchange_id: Mapped[UUID] = mapped_column(
+        ForeignKey("offer_exchanges.id", ondelete="CASCADE"), primary_key=True
+    )
+    rater_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    subject_id: Mapped[UUID] = mapped_column(ForeignKey("users.id"))
+    stars: Mapped[int] = mapped_column(SmallInteger)
+    comment: Mapped[str | None]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Report(Base):
     __tablename__ = "reports"
 

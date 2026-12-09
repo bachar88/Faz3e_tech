@@ -57,6 +57,7 @@ async def test_email_sign_in_sets_a_safe_cookie_and_stores_only_its_hash(
     assert response.status_code == 200
     me = response.json()
     assert me["email"] == EMAIL
+    assert me["rating_count"] == 0
     assert nicknames.NICKNAME_PATTERN.match(me["nickname"])
 
     morsel = _cookie(response)["faz3a_session"]
