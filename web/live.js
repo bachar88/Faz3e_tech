@@ -27,7 +27,7 @@
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let response;
     try {
-      response = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', body: body === undefined ? undefined : JSON.stringify(body) });
+      response = await fetch(`/api${path}`, { method, headers, credentials: 'same-origin', cache: path.startsWith('/pins?') ? 'no-store' : 'default', body: body === undefined ? undefined : JSON.stringify(body) });
     } catch {
       throw new LiveError(0, 'offline');
     }
@@ -103,6 +103,7 @@
     'Gabès': [33.8815, 10.0982], 'Gafsa': [34.425, 8.7842], 'Djerba': [33.8076, 10.8451]
   });
   Object.assign(AREA_LABELS, {
+    'Map point': 'بلاصة اخترتها',
     'My location': 'بلاصتي', 'La Marsa': 'المرسى', 'Ariana': 'أريانة', 'Ben Arous': 'بن عروس',
     'Bizerte': 'بنزرت', 'Nabeul': 'نابل', 'Sousse': 'سوسة', 'Monastir': 'المنستير', 'Kairouan': 'القيروان',
     'Sfax': 'صفاقس', 'Gabès': 'قابس', 'Gafsa': 'قفصة', 'Djerba': 'جربة'
@@ -204,7 +205,7 @@
     const others = [...live.pins.values()]
       .filter(pin => !seen.has(pin.id) && live.full.get(pin.id) !== null)
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
-    for (const pin of others) { seen.add(pin.id); records.push(toRecord({ ...pin, ...(live.full.get(pin.id) || {}) })); }
+    for (const pin of others) { seen.add(pin.id); records.push(toRecord({ ...live.full.get(pin.id), ...pin })); }
     for (const [id, item] of live.full) if (item && !seen.has(id)) records.push(toRecord(item));
     state.requests = records;
     state.history = [];
@@ -253,29 +254,81 @@
     for (const alert of alerts.alerts) if (!live.mine.has(alert.request.id)) live.full.set(alert.request.id, alert.request);
     sendMeetingNotes();
   }
-  function boxAround([lat, lon]) { return [Math.max(-180, lon - 1.4), Math.max(-90, lat - 1.4), Math.min(180, lon + 1.4), Math.min(90, lat + 1.4)]; }
-  function inside(box, [lat, lon], margin = 0.4) { return box && lon > box[0] + margin && lon < box[2] - margin && lat > box[1] + margin && lat < box[3] - margin; }
-  let pinsLoadId = 0;
-  async function loadPins(center = mapCenter) {
-    const loadId = ++pinsLoadId;
-    const box = boxAround(center);
-    const data = await call('GET', `/pins?bbox=${box.map(n => n.toFixed(4)).join(',')}`);
-    if (loadId !== pinsLoadId) return false;
-    live.pins.clear();
-    for (const feature of data.features) if (feature.properties.status === 'open') live.pins.set(feature.id, feature.properties);
-    live.box = box;
-    sendSocket({ type: 'view', bbox: box });
-    return true;
+  // The nearby list follows the chosen place. The map follows the visible bounds.
+  function clipToTunisia(bounds) {
+    return L.latLngBounds(
+      [Math.max(TUNISIA[0][0], bounds.getSouth()), Math.max(TUNISIA[0][1], bounds.getWest())],
+      [Math.min(TUNISIA[1][0], bounds.getNorth()), Math.min(TUNISIA[1][1], bounds.getEast())]
+    );
   }
-  async function refreshNearby(center) {
-    const loadId = pinsLoadId + 1;
-    demo.nearby = 'loading';
-    if (route() === 'nearby') renderNearbyResults();
-    try { await loadPins(center); if (loadId === pinsLoadId) demo.nearby = 'normal'; }
-    catch { if (loadId === pinsLoadId) demo.nearby = 'error'; }
-    if (loadId !== pinsLoadId) return;
-    rebuild();
-    if (route() === 'nearby') renderNearbyResults();
+  function pinRegions() {
+    // Leaflet can briefly report a zero-sized map in list view.
+    const nearby = clipToTunisia(L.latLng(here()).toBounds(Math.max(10, ui.radius) * 2000));
+    if (!map || !map.getSize().x || !map.getSize().y) return [nearby];
+    const bounds = map.getBounds().pad(0.12);
+    if (!bounds.overlaps(L.latLngBounds(TUNISIA))) return [nearby];
+    const viewport = clipToTunisia(bounds);
+    if (nearby.contains(viewport)) return [nearby];
+    if (viewport.contains(nearby)) return [viewport];
+    return [nearby, viewport];
+  }
+  function pinQueries(region) {
+    // GET /pins accepts at most three degrees per axis, including at country zoom.
+    const west = region.getWest(), south = region.getSouth();
+    const width = region.getEast() - west, height = region.getNorth() - south;
+    const cols = Math.max(1, Math.ceil(width / 2.99)), rows = Math.max(1, Math.ceil(height / 2.99));
+    const queries = [];
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const box = [west + width * x / cols, south + height * y / rows,
+          west + width * (x + 1) / cols, south + height * (y + 1) / rows];
+        queries.push(box.map(n => n.toFixed(6)).join(','));
+      }
+    }
+    return queries;
+  }
+  let pinFetch = null, loadedRegions = [];
+  function covers(regions, wanted) { return wanted.every(area => regions.some(region => region.contains(area))); }
+  async function refreshNearby(force = false) {
+    if (!window.L) return;
+    const regions = pinRegions();
+    if (pinFetch && covers(pinFetch.regions, regions)) return pinFetch.promise;
+    if (!pinFetch && !force && covers(loadedRegions, regions)) return;
+    const job = { regions, changes: new Map() };
+    pinFetch = job;
+    const bounds = regions.reduce((box, region) => box.extend(region), L.latLngBounds([]));
+    live.box = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    sendSocket({ type: 'view', bbox: live.box });
+    job.promise = Promise.all([...new Set(regions.flatMap(pinQueries))].map(box => call('GET', `/pins?bbox=${box}`))).then(pages => {
+      if (pinFetch !== job) return;
+      const pins = new Map();
+      for (const page of pages) {
+        for (const { id, properties } of page.features) {
+          if (properties.status === 'open') pins.set(id, properties);
+        }
+      }
+      // Events received after the snapshot started are newer, including removals.
+      for (const [id, pin] of job.changes) { if (pin) pins.set(id, pin); else pins.delete(id); }
+      if (live.me && placeChosen && loadedRegions.length) {
+        for (const pin of pins.values()) {
+          if (!live.pins.has(pin.id) && loadedRegions.some(region => region.contains([pin.lat, pin.lon]))) notifyNearbyPin(pin);
+        }
+      }
+      job.changed = demo.nearby !== 'normal' || pins.size !== live.pins.size ||
+        [...pins].some(([id, pin]) => JSON.stringify(pin) !== JSON.stringify(live.pins.get(id)));
+      live.pins = pins;
+      loadedRegions = regions;
+      demo.nearby = 'normal';
+    }).catch(() => {
+      if (pinFetch === job && !loadedRegions.length) { demo.nearby = 'error'; job.changed = true; }
+    }).finally(() => {
+      if (pinFetch !== job) return;
+      pinFetch = null;
+      if (!job.changed) return;
+      rebuild();
+      if (route() === 'nearby') renderNearbyResults();
+    });
+    return job.promise;
   }
   async function ensureFull(id) {
     if (live.full.has(id) || live.mine.has(id)) return;
@@ -301,6 +354,7 @@
   let socketDelay = 1000;
   function sendSocket(message) { if (live.socket?.readyState === 1) live.socket.send(JSON.stringify(message)); }
   function connectSocket() {
+    if (live.socket && live.socket.readyState < 2) return;
     let socket;
     try { socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/ws`); } catch { return; }
     live.socket = socket;
@@ -308,6 +362,7 @@
       socketDelay = 1000;
       if (live.box) sendSocket({ type: 'view', bbox: live.box });
       if (live.watching) sendSocket({ type: 'watch', request_id: live.watching });
+      refreshNearby(true);
     };
     socket.onmessage = event => { try { onEvent(JSON.parse(event.data)); } catch { /* Ignore a bad frame. */ } };
     socket.onclose = () => {
@@ -341,6 +396,12 @@
   };
   let pinNoticeTimer;
   const noticedPins = new Set();
+  function notifyNearbyPin(pin) {
+    if (!live.me || !placeChosen || kmFrom(pin.lat, pin.lon) > 10 || noticedPins.has(pin.id)) return;
+    call('GET', `/requests/${pin.id}`).then(request => {
+      if (live.me && request.status === 'open' && request.author?.nickname !== live.me.nickname) showPinNotice(request);
+    }).catch(() => {});
+  }
   function showPinNotice(request) {
     if (!request?.id || noticedPins.has(request.id) || live.mine.get(request.id)?.my_role === 'author') return;
     noticedPins.add(request.id);
@@ -360,16 +421,15 @@
   }
   async function onEvent(event) {
     if (event.type === 'pin.created' || event.type === 'pin.updated') {
-      if (event.pin.status === 'open') live.pins.set(event.pin.id, event.pin); else live.pins.delete(event.pin.id);
-      if (event.type === 'pin.created' && live.me && kmFrom(event.pin.lat, event.pin.lon) <= 10) {
-        call('GET', `/requests/${event.pin.id}`).then(request => {
-          if (request.author?.nickname !== live.me?.nickname) showPinNotice(request);
-        }).catch(() => {});
-      }
+      const pin = event.pin.status === 'open' ? event.pin : null;
+      pinFetch?.changes.set(event.pin.id, pin);
+      if (pin) live.pins.set(pin.id, pin); else live.pins.delete(event.pin.id);
+      if (event.type === 'pin.created') notifyNearbyPin(event.pin);
       if (live.full.get(event.pin.id)) live.full.set(event.pin.id, { ...live.full.get(event.pin.id), ...event.pin });
       if (live.mine.has(event.pin.id)) live.mine.set(event.pin.id, { ...live.mine.get(event.pin.id), ...event.pin });
       scheduleRebuild(event.pin.id);
     } else if (event.type === 'pin.removed') {
+      pinFetch?.changes.set(event.id, null);
       live.pins.delete(event.id);
       scheduleRebuild(event.id);
     } else if (event.type === 'request.updated') {
@@ -407,6 +467,7 @@
   async function refreshMine() { try { await loadMine(); } catch { /* Keep what we have. */ } rebuild(); }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
+    if (route() === 'nearby') refreshNearby(true);
     refreshMine().then(() => scheduleRebuild(route().split('/')[1]));
     if (!live.socket) connectSocket();
   });
@@ -629,9 +690,15 @@
   // ---------------------------------------------------------------- nearby and map
   ui.radius = 25;
   const filteredRequestsBase = filteredRequests;
+  function discoverable(request) { return live.pins.has(request.id); }
   filteredRequests = function liveFilteredRequests() {
     if (ui.radius === 3) ui.radius = 25; // The prototype's reset value; live distances are larger.
-    return filteredRequestsBase();
+    return filteredRequestsBase().filter(discoverable);
+  };
+  requestsOnMap = function liveMapRequests() {
+    if (!map) return [];
+    const visible = map.getBounds();
+    return filteredRequestsBase(Infinity).filter(r => discoverable(r) && visible.contains(r.coordinates));
   };
   const showFiltersBase = showFilters;
   showFilters = function liveShowFilters() {
@@ -640,7 +707,10 @@
     if (select) select.innerHTML = [5, 25, 100, 500].map(n => `<option value="${n}" ${ui.radius === n ? 'selected' : ''}>${n === 500 ? 'تونس الكل' : `في حدود ${n} كم`}</option>`).join('');
   };
   const nearbyIntroBase = nearbyIntro;
-  nearbyIntro = selected => nearbyIntroBase(selected).replace(`في حدود ${ui.radius} كم`, ui.radius >= 500 ? 'تونس الكل' : `في حدود ${ui.radius} كم`);
+  nearbyIntro = selected => {
+    const intro = nearbyIntroBase(selected).replace(`في حدود ${ui.radius} كم`, ui.radius >= 500 ? 'تونس الكل' : `في حدود ${ui.radius} كم`);
+    return placeChosen ? intro : intro.replace(esc(areaLabel(ui.area)), 'اختار حومتك ولا استعمل بلاصتك');
+  };
   initMap = function liveInitMap() {
     const element = document.getElementById('map');
     if (!element || !window.L) return;
@@ -648,12 +718,13 @@
     L.tileLayer(TILES, { maxZoom: 19, attribution: MAP_ATTRIBUTION }).addTo(map);
     map.setView(mapCenter, mapZoom);
     map.attributionControl.setPrefix(false).setPosition('bottomleft');
-    L.marker(here(), { icon: L.divIcon({ className: 'you-marker', html: '<span class="you-dot"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: 'البلاصة اللي اخترتها', keyboard: false }).addTo(map);
+    if (placeChosen) L.marker(here(), { icon: L.divIcon({ className: 'you-marker', html: '<span class="you-dot"></span>', iconSize: [22, 22], iconAnchor: [11, 11] }), title: 'البلاصة اللي اخترتها', keyboard: false }).addTo(map);
+    map.on('dragstart zoomstart', () => { mapInteraction++; });
     map.on('moveend', () => {
-      const c = map.getCenter();
-      if (!inside(live.box, [c.lat, c.lng])) refreshNearby([c.lat, c.lng]);
+      renderNearbyResults();
+      refreshNearby();
     });
-    updateMapMarkers(); requestAnimationFrame(() => map?.invalidateSize());
+    renderNearbyResults(); refreshNearby(); requestAnimationFrame(() => map?.invalidateSize());
   };
   const renderNearbyBase = renderNearby;
   renderNearby = function liveRenderNearby() {
@@ -661,7 +732,7 @@
     clearTimeout(nearbyLoadTimer);
     document.querySelector('.filter-button')?.classList.toggle('has-filters', ui.urgency !== 'all' || ui.radius !== 25 || ui.sort !== 'nearest');
     document.getElementById('map')?.setAttribute('aria-label', 'خريطة طلبات المعاونة');
-    if (demo.nearby === 'loading' || !inside(live.box, mapCenter)) refreshNearby(mapCenter);
+    document.querySelector('[data-action="locate"]')?.setAttribute('aria-label', 'استعمل بلاصتي الحالية');
   };
   // Static maps on the request screens: 3 x 3 map tiles, centred on the point.
   flowApproxMap = function liveApproxMap(r, confirmed = false) {
@@ -672,31 +743,68 @@
     const tiles = [-1, 0, 1].flatMap(dy => [-1, 0, 1].map(dx => `<img src="https://tile.openstreetmap.org/${zoom}/${Math.floor(x) + dx}/${Math.floor(y) + dy}.png" style="left:${(dx + 1) * 256}px;top:${(dy + 1) * 256}px" alt="" loading="lazy">`)).join('');
     return `<div class="detail-map live-tile-map" role="img" aria-label="${confirmed ? 'خريطة بلاصة التلاقي' : 'خريطة الحومة بالتقريب'}"><div class="live-tiles" style="left:calc(50% - ${left}px);top:calc(50% - ${top}px)">${tiles}</div><span class="approx-circle ${confirmed ? 'precise' : ''}"><span></span></span><span class="approx-label">${confirmed ? 'بلاصة التلاقي' : 'الحومة بالتقريب'}</span>${staticMapCredit()}</div>`;
   };
+  let placeChosen = false, placeRevision = 0, mapInteraction = 0, liveReady = false;
+  const placeStore = 'faz3a-live-place-v1';
+  function inTunisia(point) {
+    return Array.isArray(point) && point.length === 2 && point.every(Number.isFinite) &&
+      point[0] >= TUNISIA[0][0] && point[0] <= TUNISIA[1][0] && point[1] >= TUNISIA[0][1] && point[1] <= TUNISIA[1][1];
+  }
   function locate(onPlace) {
     if (!navigator.geolocation) { onPlace(null); return; }
     navigator.geolocation.getCurrentPosition(
       position => {
         const point = [position.coords.latitude, position.coords.longitude];
-        const inTunisia = point[0] > TUNISIA[0][0] && point[0] < TUNISIA[1][0] && point[1] > TUNISIA[0][1] && point[1] < TUNISIA[1][1];
-        if (inTunisia) AREAS['My location'] = point;
-        onPlace(inTunisia ? point : null);
+        onPlace(inTunisia(point) ? point : null);
       },
       () => onPlace(null),
       { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 }
     );
   }
+  function useDevicePlace(explicit) {
+    const revision = ++placeRevision, interaction = mapInteraction;
+    locate(point => {
+      if (revision !== placeRevision) return;
+      if (!point) {
+        if (explicit) toast('ما نجّمناش نحدّدو بلاصتك. ثبّت في إذن الموقع ولا اختار الحومة.');
+        return;
+      }
+      const previous = here();
+      AREAS['My location'] = point;
+      ui.area = 'My location';
+      placeChosen = true;
+      writeJson(placeStore, { area: ui.area, point });
+      if (draft && !requestFormContext.editId && !requestFormUI.restored && draft.coordinates.every((v, i) => v === previous[i])) {
+        draft.area = ui.area; draft.coordinates = [...point];
+      }
+      if (offerFormDraft && !offerFormContext.editId && !offerFormUI.restored && offerFormDraft.coordinates.every((v, i) => v === previous[i])) {
+        offerFormDraft.area = ui.area; offerFormDraft.coordinates = [...point];
+      }
+      if (explicit || interaction === mapInteraction) {
+        mapCenter = point; mapZoom = 15;
+        map?.setView(point, mapZoom, { animate: false });
+      }
+      if (!liveReady) return;
+      rebuild();
+      if (route() === 'nearby' || route() === 'nearby/offers') render();
+      else if (route() === 'request/new' && draftStep === 2) renderCreate();
+      else if (route() === 'offer/new' && offerFormStep === 2) renderOfferCreate();
+      refreshNearby();
+    });
+  }
   useSampleLocation = function liveUseLocation() {
     const hint = document.getElementById('picker-status');
     if (!hint || !pickerState) return;
     hint.textContent = 'نلوّجو على بلاصتك…';
+    const picker = pickerState;
     locate(point => {
-      if (!pickerState) return;
+      if (pickerState !== picker) return;
       if (!point) {
         hint.classList.add('inline-location-error');
         hint.innerHTML = `${icon('info')}ما نجّمناش نحدّدو بلاصتك في تونس. اختار المدينة من القائمة ولا اضغط على الخريطة.`;
         return;
       }
       const select = document.getElementById('picker-area');
+      pickerState.points['My location'] = point;
       if (select && !select.querySelector('option[value="My location"]')) select.insertAdjacentHTML('afterbegin', '<option value="My location">بلاصتي</option>');
       pickerState.area = 'My location'; pickerState.coords = point;
       if (select) select.value = 'My location';
@@ -708,20 +816,42 @@
   const showLocationPickerBase = showLocationPicker;
   showLocationPicker = function liveShowLocationPicker(context) {
     showLocationPickerBase(context);
+    pickerState.points = { [pickerState.area]: pickerState.coords };
+    const select = document.getElementById('picker-area');
+    if (select && ![...select.options].some(option => option.value === pickerState.area)) {
+      select.add(new Option(areaLabel(pickerState.area), pickerState.area, true, true));
+    }
     const hint = document.getElementById('picker-status');
     if (hint) hint.textContent = 'استعمل بلاصتك، ولا اختار مدينة، ولا اضغط على الخريطة.';
     if (context !== 'draft' && context !== 'offer-draft') {
       // Browsing: a tap on the map moves the search there too.
       requestAnimationFrame(() => pickerMap?.on('click', e => {
         if (!pickerState) return;
-        AREAS['My location'] = [e.latlng.lat, e.latlng.lng];
+        const point = [e.latlng.lat, e.latlng.lng];
+        if (!inTunisia(point)) return;
+        pickerState.points['Map point'] = point;
         const select = document.getElementById('picker-area');
-        if (select && !select.querySelector('option[value="My location"]')) select.insertAdjacentHTML('afterbegin', '<option value="My location">بلاصتي</option>');
-        pickerState.area = 'My location'; pickerState.coords = AREAS['My location'];
-        if (select) select.value = 'My location';
+        if (select && !select.querySelector('option[value="Map point"]')) select.insertAdjacentHTML('afterbegin', '<option value="Map point">بلاصة اخترتها</option>');
+        pickerState.area = 'Map point'; pickerState.coords = point;
+        if (select) select.value = pickerState.area;
         pickerMarker?.setLatLng(pickerState.coords);
       }));
     }
+  };
+  const applyPickerBase = applyPicker;
+  applyPicker = function liveApplyPicker() {
+    const browsing = pickerState && !['draft', 'offer-draft'].includes(pickerState.context);
+    if (pickerState) {
+      placeRevision++;
+      const { area, coords } = pickerState;
+      if (browsing) {
+        if (area === 'Map point' || area === 'My location') AREAS[area] = [...coords];
+        placeChosen = true;
+        writeJson(placeStore, { area, point: coords });
+      }
+    }
+    applyPickerBase();
+    if (browsing) refreshNearby();
   };
 
   // ---------------------------------------------------------------- request form
@@ -765,7 +895,7 @@
         turnstile_token: token
       });
       if (submitted.meeting.trim()) { meetings[created.id] = { text: submitted.meeting.trim(), sent: false }; writeJson(MEETINGS, meetings); }
-      setMine(created); rebuild();
+      setMine(created); live.pins.set(created.id, created); pinFetch?.changes.set(created.id, created); rebuild();
       delete requestDraftSlots[context.key];
       writeRequestDraftSlots();
       requestFormUI.submitting = false;
@@ -879,14 +1009,10 @@
     if (liveAuth === 'mode-login' || liveAuth === 'mode-signup') { stop(); captureEmail(); auth.error = ''; navigate(liveAuth === 'mode-signup' ? 'auth/signup' : 'auth/login', { replace: true }); return; }
     if (target.dataset.action === 'locate') {
       stop();
-      locate(point => {
-        if (!point) { toast('ما نجّمناش نحدّدو بلاصتك. اختار الحومة من الفوق.'); return; }
-        ui.area = 'My location'; mapCenter = point; mapZoom = 15;
-        map?.setView(point, 15);
-        refreshNearby(point).then(() => { if (route() === 'nearby') render(); });
-      });
+      useDevicePlace(true);
       return;
     }
+    if (target.dataset.action === 'retry-nearby') { stop(); refreshNearby(true); return; }
     if (target.dataset.action === 'reset-demo' || target.dataset.action === 'scenarios') { stop(); return; }
     if (!flow) return;
     if (flow === 'offer') {
@@ -1012,7 +1138,7 @@
     }
     const [lat, lon] = here(), zoneKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
     const inTunisia = lat > TUNISIA[0][0] && lat < TUNISIA[1][0] && lon > TUNISIA[0][1] && lon < TUNISIA[1][1];
-    if (inTunisia && zoneKey !== syncedZone) {
+    if (placeChosen && inTunisia && zoneKey !== syncedZone) {
       try {
         live.me = await call('PUT', '/me/zones', { zones: [{ label: areaLabel(ui.area).slice(0, 40) || 'حومتي', lat: Number(lat.toFixed(5)), lon: Number(lon.toFixed(5)), radius_m: 10000 }] });
         syncedZone = zoneKey;
@@ -1180,31 +1306,29 @@
   // ---------------------------------------------------------------- start
   async function start() {
     state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...defaultState().profile, bio: '', assets: [], skills: [], confirmed: 0 } };
-    const remembered = readJson('faz3a-live-place-v1', null);
-    if (remembered && Array.isArray(remembered.point)) { AREAS['My location'] = remembered.point; ui.area = 'My location'; mapCenter = remembered.point; }
+    const remembered = readJson(placeStore, null);
+    if (inTunisia(remembered?.point)) {
+      const area = remembered.area || 'My location';
+      if (area === 'My location' || area === 'Map point') AREAS[area] = remembered.point;
+      if (Object.hasOwn(AREAS, area)) { ui.area = area; mapCenter = remembered.point; placeChosen = true; }
+    }
+    if (!placeChosen || ui.area === 'My location') useDevicePlace(false);
     app.innerHTML = `<section class="page-view"><div class="panel empty-state live-boot" role="status">${icon('loader-circle', 'form-spinner')}<h2>فزعة تتحلّ…</h2><p>أوّل مرّة تنجم تاخو دقيقة، السيرفور يفيق.</p></div></section>`;
     try { await loadMe(); } catch { /* Signed out until the API answers. */ }
     try { await loadMine(); } catch { /* Shown as empty; refreshed later. */ }
     if (live.me) { adoptHelper(); syncHelper(); }
-    try { await loadPins(mapCenter); demo.nearby = 'normal'; } catch { demo.nearby = 'error'; }
+    await refreshNearby();
     rebuild();
     if (!hasRequestDraftContent(draft)) draft = newDraft();
     connectSocket();
+    liveReady = true;
     render();
-    navigator.permissions?.query({ name: 'geolocation' }).then(status => {
-      if (status.state !== 'granted' || ui.area === 'My location') return;
-      locate(point => {
-        if (!point) return;
-        ui.area = 'My location'; mapCenter = point;
-        refreshNearby(point).then(() => { if (route() === 'nearby') render(); });
-      });
-    }).catch(() => {});
   }
-  // Remember the chosen place between visits.
+  setInterval(syncHelper, 5000);
+  // Public pins also recover when a socket silently misses a broadcast.
   setInterval(() => {
-    if (ui.area === 'My location' && AREAS['My location']) writeJson('faz3a-live-place-v1', { point: AREAS['My location'] });
-    syncHelper();
-  }, 5000);
+    if (liveReady && document.visibilityState === 'visible' && (route() === 'nearby' || (live.me && placeChosen && live.socket?.readyState !== 1))) refreshNearby(true);
+  }, 10000);
   setInterval(() => { if (!live.socket && document.visibilityState === 'visible') refreshMine().then(() => scheduleRebuild(route().split('/')[1])); }, 60000);
   start();
 })();

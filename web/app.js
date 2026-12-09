@@ -147,8 +147,8 @@ function requestCard(r) {
     ${r.official ? `<span class="verified">${icon('badge-check')}جمعية متثبّتين منها</span>` : ''}
     <div class="request-card-bottom"><span class="request-distance">${icon('map-pin')}${distance(r.distance)}</span><span class="request-time">${isSignedIn() && r.owner === 'me' ? 'طلبك' : esc(timeLabel(r.age))}</span></div></a>`;
 }
-function filteredRequests() {
-  return state.requests.filter(r => r.status === 'open' && (ui.category === 'all' || r.category === ui.category) && (ui.urgency === 'all' || r.urgency === ui.urgency) && r.distance <= ui.radius && `${r.title} ${r.description} ${r.area} ${areaLabel(r.area)} ${CATEGORIES[r.category].name} ${CATEGORIES[r.category].label}`.toLowerCase().includes(ui.search.toLowerCase())).sort((a, b) => ui.sort === 'urgent' ? (a.urgency === 'urgent' ? -1 : 1) - (b.urgency === 'urgent' ? -1 : 1) || a.distance - b.distance : ui.sort === 'recent' ? state.requests.indexOf(a) - state.requests.indexOf(b) : a.distance - b.distance);
+function filteredRequests(radius = ui.radius) {
+  return state.requests.filter(r => r.status === 'open' && (ui.category === 'all' || r.category === ui.category) && (ui.urgency === 'all' || r.urgency === ui.urgency) && r.distance <= radius && `${r.title} ${r.description} ${r.area} ${areaLabel(r.area)} ${CATEGORIES[r.category].name} ${CATEGORIES[r.category].label}`.toLowerCase().includes(ui.search.toLowerCase())).sort((a, b) => ui.sort === 'urgent' ? (a.urgency === 'urgent' ? -1 : 1) - (b.urgency === 'urgent' ? -1 : 1) || a.distance - b.distance : ui.sort === 'recent' ? state.requests.indexOf(a) - state.requests.indexOf(b) : a.distance - b.distance);
 }
 function pageHeading(title, subtitle, back = 'nearby') { return `<div class="page-heading"><a class="back-button" href="#${back}">${icon('chevron-left')}نرجع</a>${title ? `<h1 dir="auto">${title}</h1>` : ''}${subtitle ? `<p>${subtitle}</p>` : ''}</div>`; }
 const BLOOD_TYPES = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];

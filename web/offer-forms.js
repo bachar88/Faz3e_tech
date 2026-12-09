@@ -31,12 +31,12 @@ function sanitizeOfferFormDraft(value) {
   if (!value || typeof value !== 'object') return result;
   if (['give', 'time'].includes(value.kind)) result.kind = value.kind;
   if (CATEGORIES[value.category]) result.category = value.category;
-  if (AREAS[value.area]) result.area = value.area;
+  if (Object.hasOwn(AREAS, value.area) || Object.hasOwn(AREA_LABELS, value.area)) result.area = value.area;
   if (['new', 'good', 'used'].includes(value.condition)) result.condition = value.condition;
   for (const field of ['title', 'description', 'meeting', 'availability']) {
     if (typeof value[field] === 'string') result[field] = value[field].slice(0, field === 'description' ? 700 : field === 'title' ? 75 : 180);
   }
-  result.coordinates = Array.isArray(value.coordinates) && value.coordinates.length === 2 && value.coordinates.every(Number.isFinite) ? [...value.coordinates] : [...AREAS[result.area]];
+  result.coordinates = Array.isArray(value.coordinates) && value.coordinates.length === 2 && value.coordinates.every(Number.isFinite) ? [...value.coordinates] : [...(AREAS[result.area] || CENTER)];
   if (Number.isFinite(value.expiresAt)) result.expiresAt = value.expiresAt;
   result.photo = safeOfferFormPhoto(value.photo);
   return result;

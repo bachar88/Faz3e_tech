@@ -53,15 +53,16 @@ function renderNearbyResults() {
   if (!el) return;
   const items = demo.nearby === 'normal' ? filteredRequests() : [];
   const kind = demo.nearby === 'normal' ? (items.length ? 'normal' : 'empty') : demo.nearby;
-  if (!items.some(r => r.id === ui.selected)) ui.selected = items[0]?.id || '';
+  const visible = requestsOnMap();
+  if (![...items, ...visible].some(r => r.id === ui.selected)) ui.selected = items[0]?.id || '';
   el.setAttribute('aria-busy', String(kind === 'loading'));
   el.innerHTML = kind === 'normal' ? items.map(requestCard).join('') : nearbyStateMarkup(kind);
   document.getElementById('result-count').textContent = kind === 'loading' ? '…' : items.length;
-  document.getElementById('map-count-label').textContent = kind === 'loading' ? 'نحضّرو في الحومة' : `${items.length} ${items.length === 1 ? 'طلب' : 'طلبات'} قريب منك`;
+  document.getElementById('map-count-label').textContent = kind === 'loading' ? 'نحضّرو في الحومة' : `${visible.length} ${visible.length === 1 ? 'طلب' : 'طلبات'} في الخريطة`;
   const mapState = document.getElementById('map-state');
   mapState.hidden = true;
   mapState.innerHTML = '';
-  document.querySelector('.map-panel').dataset.state = kind;
+  document.querySelector('.map-panel').dataset.state = visible.length && kind === 'empty' ? 'normal' : kind;
   updateMapMarkers(); renderMapPreview();
 }
 function initMap() {
@@ -79,11 +80,12 @@ function initMap() {
   L.marker(AREAS[ui.area] || CENTER, { icon: L.divIcon({ className: 'you-marker', html: '<span class="you-dot"></span>', iconSize: [22,22], iconAnchor: [11,11] }), title: 'وسط الحومة اللي اخترتها', keyboard: false }).addTo(map);
   updateMapMarkers(); requestAnimationFrame(() => map?.invalidateSize());
 }
+function requestsOnMap() { return filteredRequests(); }
 function updateMapMarkers() {
   if (!map) return;
   markers.forEach(marker => marker.remove()); markers = [];
   if (demo.nearby !== 'normal') return;
-  filteredRequests().forEach(r => {
+  requestsOnMap().forEach(r => {
     const c = CATEGORIES[r.category];
     const label = `${r.title}, ${c.label}, ${URGENCY[r.urgency]}, بلاصة تقريبية${r.official ? ', مصدر رسمي' : ''}`;
     const marker = L.marker(r.coordinates, { icon: L.divIcon({ className: `map-pin ${r.official ? 'official-source' : ''} ${ui.selected === r.id ? 'selected' : ''} ${r.urgency === 'urgent' ? 'urgent' : ''}`, html: `<span class="map-pin-core" style="background:${c.color}">${icon(r.icon || c.icon)}</span>${r.urgency === 'urgent' ? '<span class="pin-alert">!</span>' : ''}`, iconSize: [44,52], iconAnchor: [22,48] }), title: label, alt: r.title, riseOnHover: true });
@@ -101,7 +103,7 @@ function updateMapMarkers() {
 function renderMapPreview() {
   const el = document.getElementById('map-preview'); if (!el) return;
   const r = findRequest(ui.selected);
-  const show = demo.nearby === 'normal' && r && filteredRequests().some(item => item.id === r.id) && (window.innerWidth > 760 || ui.previewOpen);
+  const show = demo.nearby === 'normal' && r && requestsOnMap().some(item => item.id === r.id) && (window.innerWidth > 760 || ui.previewOpen);
   el.hidden = !show;
   const view = document.querySelector('.nearby-view');
   if (view) view.dataset.preview = show ? 'open' : 'closed';
@@ -163,7 +165,7 @@ function showLocationPicker(context = 'browse') {
 function handlePickerChange(event) {
   if (event.target.id !== 'picker-area' || !pickerState) return false;
   pickerState.area = event.target.value;
-  pickerState.coords = [...AREAS[pickerState.area]];
+  pickerState.coords = [...(pickerState.points?.[pickerState.area] || AREAS[pickerState.area])];
   pickerMarker?.setLatLng(pickerState.coords); pickerMap?.panTo(pickerState.coords);
   document.getElementById('picker-status').textContent = 'الحومة تبدّلت. تنجم تأكّد اختيارك.';
   return true;

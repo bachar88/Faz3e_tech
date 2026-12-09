@@ -40,10 +40,6 @@ function renderAbout() {
           <div class="section-title"><h2>شنوة نؤمنو بيه</h2><p>ثلاثة حوايج ما نتنازلو عليهم.</p></div>
           <div class="about-values">${ABOUT_VALUES.map(value => `<div class="about-value"><span class="about-value-icon">${icon(value.icon)}</span><div><h3>${value.title}</h3><p>${value.text}</p></div></div>`).join('')}</div>
         </div>
-        <div class="panel about-note">
-          <span class="about-note-icon">${icon('info')}</span>
-          <div><h2>وين نوصلو من هنا</h2><p>النسخة هاذي تجريبية: الطلبات و الناس أمثلة، و التغييرات تبقى في المتصفّح. الهدف نراجعو التجربة قبل ما نكمّلو.</p></div>
-        </div>
       </div>
       <aside class="side-column">
         <div class="panel about-event">
