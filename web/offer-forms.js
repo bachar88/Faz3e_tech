@@ -46,7 +46,7 @@ function initOfferDraftState() {
   if (offerDraftInitialized) return;
   offerDraftInitialized = true;
   try {
-    const stored = JSON.parse(localStorage.getItem(OFFER_DRAFT_STORE));
+    const stored = JSON.parse(localStorage.getItem(draftStorageKey(OFFER_DRAFT_STORE)));
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) offerDraftSlots = stored;
   } catch { offerDraftSlots = {}; }
   offerFormDraft = freshOfferFormDraft();
@@ -59,8 +59,8 @@ function offerDraftHasContent(value = offerFormDraft) {
 
 function writeOfferDraftSlots() {
   try {
-    if (Object.keys(offerDraftSlots).length) localStorage.setItem(OFFER_DRAFT_STORE, JSON.stringify(offerDraftSlots));
-    else localStorage.removeItem(OFFER_DRAFT_STORE);
+    if (Object.keys(offerDraftSlots).length) localStorage.setItem(draftStorageKey(OFFER_DRAFT_STORE), JSON.stringify(offerDraftSlots));
+    else localStorage.removeItem(draftStorageKey(OFFER_DRAFT_STORE));
     offerFormUI.storageFailed = false;
   } catch { offerFormUI.storageFailed = true; }
 }

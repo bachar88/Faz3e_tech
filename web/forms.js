@@ -2,6 +2,10 @@
 
 /* UI-only request creation and editing. Data stays in this browser. */
 const REQUEST_DRAFT_STORE = 'faz3a-request-drafts-v1';
+let draftOwner = 'guest';
+function draftStorageKey(key) {
+  return window.FAZ3A_CONFIG?.live ? `${key}:${draftOwner}` : key;
+}
 let requestDraftSlots = {};
 let requestFormContext = { key: null, editId: null };
 let requestFormUI = {
@@ -39,7 +43,7 @@ function initDraftState() {
   if (requestDraftInitialized) return;
   requestDraftInitialized = true;
   try {
-    const stored = JSON.parse(localStorage.getItem(REQUEST_DRAFT_STORE));
+    const stored = JSON.parse(localStorage.getItem(draftStorageKey(REQUEST_DRAFT_STORE)));
     if (stored && typeof stored === 'object' && !Array.isArray(stored)) {
       requestDraftSlots = stored;
     }
@@ -56,9 +60,9 @@ function hasRequestDraftContent(value = draft) {
 function writeRequestDraftSlots() {
   try {
     if (Object.keys(requestDraftSlots).length) {
-      localStorage.setItem(REQUEST_DRAFT_STORE, JSON.stringify(requestDraftSlots));
+      localStorage.setItem(draftStorageKey(REQUEST_DRAFT_STORE), JSON.stringify(requestDraftSlots));
     } else {
-      localStorage.removeItem(REQUEST_DRAFT_STORE);
+      localStorage.removeItem(draftStorageKey(REQUEST_DRAFT_STORE));
     }
     requestFormUI.storageFailed = false;
   } catch {

@@ -211,11 +211,31 @@
     updateNavigation();
   }
 
-  async function loadMe() {
+  function accountDrafts(store, resume, guestSlots) {
+    const slots = readJson(draftStorageKey(store), {});
+    if (resume && guestSlots.new) {
+      slots.new = guestSlots.new;
+      try {
+        localStorage.setItem(draftStorageKey(store), JSON.stringify(slots));
+        delete guestSlots.new;
+        writeJson(`${store}:guest`, guestSlots);
+      } catch { /* Keep the guest copy if local storage is full. */ }
+    }
+    return slots;
+  }
+  async function loadMe(afterSignIn = false) {
     try { live.me = await call('GET', '/me'); } catch (error) { if (error.status !== 401) throw error; live.me = null; }
     authSignedIn = Boolean(live.me);
     try { sessionStorage.setItem(AUTH_SESSION_STORE, String(authSignedIn)); } catch { /* Memory only. */ }
     if (live.me) {
+      if (draftOwner !== live.me.id) {
+        draftOwner = live.me.id;
+        requestDraftSlots = accountDrafts(REQUEST_DRAFT_STORE, afterSignIn && authContext.reason === 'publish-request', requestDraftSlots);
+        offerDraftSlots = accountDrafts(OFFER_DRAFT_STORE, afterSignIn && authContext.reason === 'publish-offer', offerDraftSlots);
+        requestFormContext = { key: null, editId: null };
+        offerFormContext = { key: null, editId: null };
+        Object.assign(state.profile, readJson(draftStorageKey(PROFILE), {}));
+      }
       state.profile.nickname = live.me.nickname;
       state.profile.confirmed = live.me.confirmed_helps;
       state.profile.rating = live.me.rating;
@@ -447,9 +467,13 @@
   // Profile details the API doesn't hold yet (bio, skills, blood type, things I can lend) stay in
   // this browser; the nickname and counts come from the API.
   const PROFILE = 'faz3a-live-profile-v1';
+  const AUTH_CHANGE = 'faz3a-live-auth-change';
+  window.addEventListener('storage', event => {
+    if (event.key === AUTH_CHANGE) location.reload();
+  });
   save = function liveSave() {
     const { nickname, confirmed, verification, verifyInfo, ...kept } = state.profile;
-    writeJson(PROFILE, kept);
+    if (live.me) writeJson(draftStorageKey(PROFILE), kept);
     updateNavigation();
     clearTimeout(save.timer);
     save.timer = setTimeout(() => syncHelper(), 800);
@@ -533,7 +557,8 @@
       live.me = await promise;
       authSignedIn = true;
       try { sessionStorage.setItem(AUTH_SESSION_STORE, 'true'); } catch { /* Memory only. */ }
-      await loadMe();
+      await loadMe(true);
+      writeJson(AUTH_CHANGE, crypto.randomUUID());
       await refreshMine();
       adoptHelper(); syncHelper();
       reconnectSocket();
@@ -593,13 +618,12 @@
   }
   function captureEmail() { const field = document.getElementById('live-email'); if (field) auth.email = field.value.trim(); }
   async function logout() {
-    try { await call('POST', '/auth/logout'); } catch { /* The cookie may already be gone. */ }
-    live.me = null; live.mine.clear(); live.messages.clear();
-    clearTimeout(pinNoticeTimer);
-    document.getElementById('live-pin-notice')?.remove();
-    resetAuthState(); reconnectSocket(); rebuild(); closeModal();
-    navigate('nearby');
-    toast('خرجت من حسابك.');
+    try { await call('POST', '/auth/logout'); }
+    catch (error) { if (error.status !== 401) { toast(errorText(error)); return; } }
+    resetAuthState();
+    writeJson(AUTH_CHANGE, crypto.randomUUID());
+    history.replaceState(null, '', '#nearby');
+    location.reload();
   }
 
   // ---------------------------------------------------------------- nearby and map
@@ -1005,7 +1029,7 @@
   function adoptHelper() {
     // First visit in this browser: start from what the account already has.
     syncedSkills = [...(live.me?.helper?.skills || [])].sort().join(',');
-    if (!readJson(PROFILE, null)) state.profile.skills = (live.me?.helper?.skills || []).map(k => INTEREST_OF[k]).filter(Boolean);
+    if (!readJson(draftStorageKey(PROFILE), null)) state.profile.skills = (live.me?.helper?.skills || []).map(k => INTEREST_OF[k]).filter(Boolean);
     syncedZone = null;
   }
 
@@ -1155,7 +1179,7 @@
 
   // ---------------------------------------------------------------- start
   async function start() {
-    state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...state.profile, ...readJson(PROFILE, {}), confirmed: 0 } };
+    state = { requests: [], history: [], offers: [], offerHistory: [], profile: { ...defaultState().profile, bio: '', assets: [], skills: [], confirmed: 0 } };
     const remembered = readJson('faz3a-live-place-v1', null);
     if (remembered && Array.isArray(remembered.point)) { AREAS['My location'] = remembered.point; ui.area = 'My location'; mapCenter = remembered.point; }
     app.innerHTML = `<section class="page-view"><div class="panel empty-state live-boot" role="status">${icon('loader-circle', 'form-spinner')}<h2>فزعة تتحلّ…</h2><p>أوّل مرّة تنجم تاخو دقيقة، السيرفور يفيق.</p></div></section>`;

@@ -112,7 +112,12 @@ function offerFlowActions(offer) {
   if (status === 'available' && owner) return `<div class="flow-actions"><a class="btn secondary" href="#offer/edit/${esc(offer.id)}">${icon('pencil')}نبدّل المعاونة</a>${offer.lastExchangeId ? `<a class="btn ghost" href="#offer/active/${esc(offer.lastExchangeId)}">${icon('message-circle')}التفاهم السابق</a>` : ''}</div>`;
   if (status === 'pending' && owner) return `<div class="flow-actions">${offerFlowButton('accept', offer, 'نأكّد الحجز', 'primary', 'check')}${offerFlowButton('decline', offer, 'ما يناسبنيش', 'secondary')}</div>`;
   if (status === 'pending') return `<p class="flow-waiting-line">${icon('clock')}تستنى في موافقة صاحب المعاونة.</p>`;
-  if (status === 'reserved') return `<div class="flow-actions">${owner ? (offer.completionRequested ? '' : offerFlowButton('handover', offer, offer.kind === 'give' ? 'سلّمت الحاجة' : 'كمّلت المعاونة', 'primary', 'check-circle')) : offerFlowButton('complete', offer, offer.kind === 'give' ? 'تسلّمت الحاجة' : 'المعاونة وصلتني', 'primary', 'check-circle')}${offerFlowButton('open-chat', offer, 'نحلّ المحادثة', owner && offer.completionRequested ? 'primary' : 'secondary', 'message-circle')}${offerFlowButton('meeting', offer, 'بلاصة التلاقي', 'ghost', 'map-pin')}</div>`;
+  if (status === 'reserved') {
+    let nextAction = '';
+    if (owner && !offer.completionRequested) nextAction = offerFlowButton('handover', offer, offer.kind === 'give' ? 'سلّمت الحاجة' : 'كمّلت المعاونة', 'primary', 'check-circle');
+    if (!owner && (offer.completionRequested || !window.FAZ3A_CONFIG?.live)) nextAction = offerFlowButton('complete', offer, offer.kind === 'give' ? 'تسلّمت الحاجة' : 'المعاونة وصلتني', 'primary', 'check-circle');
+    return `<div class="flow-actions">${nextAction}${offerFlowButton('open-chat', offer, 'نحلّ المحادثة', nextAction ? 'secondary' : 'primary', 'message-circle')}${offerFlowButton('meeting', offer, 'بلاصة التلاقي', 'ghost', 'map-pin')}</div>`;
+  }
   if (status === 'expired' && owner && !offer.archived) return `<div class="flow-actions">${offerFlowButton('renew', offer, 'نجدّد المدّة', 'primary', 'rotate-ccw')}<a class="btn secondary" href="#nearby/offers">شوف معاونات أخرى</a></div>`;
   if (status === 'completed') return `<div class="flow-actions">${offer.rating ? '' : offerFlowButton('rate', offer, 'نقيّم التجربة', 'secondary', 'star')}<a class="btn ${offer.rating ? 'primary' : 'ghost'}" href="#nearby/offers">نرجع للمعاونات</a></div>`;
   return '<div class="flow-actions"><a class="btn primary" href="#nearby/offers">شوف معاونات أخرى</a></div>';

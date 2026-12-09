@@ -9,6 +9,7 @@ if (window.FAZ3A_CONFIG?.live) {
   let activityLoadedAt = 0;
   let publicLoading = null;
   let activityLoading = null;
+  const sendingMessages = new Set();
 
   async function offerCall(method, path, body) {
     let response;
@@ -18,11 +19,11 @@ if (window.FAZ3A_CONFIG?.live) {
       body: body === undefined ? undefined : JSON.stringify(body)
     }); } catch { throw new Error('الاتصال مقطوع. عاود كي يرجع.'); }
     const result = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(result?.error?.message || ({
+    if (!response.ok) throw Object.assign(new Error(result?.error?.message || ({
       request_taken: 'المعاونة هاذي تحجزت. شوف معاونة أخرى.',
       already_rated: 'التقييم هذا تحفّظ قبل.',
       not_allowed: 'الخطوة هاذي ما عادش ممكنة توا.'
-    })[result?.error?.code] || 'صار مشكل. عاود جرّب.');
+    })[result?.error?.code] || 'صار مشكل. عاود جرّب.'), { status: response.status });
     return result;
   }
 
@@ -51,6 +52,7 @@ if (window.FAZ3A_CONFIG?.live) {
   }
 
   function rebuildOfferState() {
+    const drafts = new Map(state.offers.filter(o => o.exchangeId && o.draftMessage).map(o => [o.exchangeId, o.draftMessage]));
     const current = new Map(publicOffers);
     const history = [];
     for (const view of activityOffers.values()) {
@@ -62,6 +64,7 @@ if (window.FAZ3A_CONFIG?.live) {
       if (view.mine && view.status === 'available' && closed && !current.has(view.id)) current.set(view.id, recordFromOffer({ ...view, exchange: null }));
     }
     state.offers = [...current.values()];
+    for (const offer of state.offers) offer.draftMessage = drafts.get(offer.exchangeId) || '';
     state.offerHistory = history;
     updateNavigation();
   }
@@ -101,9 +104,14 @@ if (window.FAZ3A_CONFIG?.live) {
     return activityLoading;
   }
 
-  async function loadDetail(id, exchange = false) {
+  async function loadDetail(id, allowExchange = false) {
     try {
-      const view = await offerCall('GET', exchange ? `/exchanges/${id}` : `/${id}`);
+      let view;
+      try { view = await offerCall('GET', `/${id}`); }
+      catch (error) {
+        if (!allowExchange || error.status !== 404) throw error;
+        view = await offerCall('GET', `/exchanges/${id}`);
+      }
       if (view.exchange) activityOffers.set(view.exchange.id, view);
       else if (view.mine) activityOffers.set(view.id, view);
       if (view.status === 'available' && Date.parse(view.expires_at) > Date.now()) publicOffers.set(view.id, recordFromOffer(view));
@@ -129,23 +137,29 @@ if (window.FAZ3A_CONFIG?.live) {
 
   const renderOfferDetailBase = renderOfferDetail;
   renderOfferDetail = function liveRenderOfferDetail(id) {
-    if (!findOffer(id)) { app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو المعاونة…</div></section>`; loadDetail(id).then(view => { if (view && route() === `offer/${id}`) renderOfferDetailBase(id); }); return; }
+    if (!findOffer(id)) { app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو المعاونة…</div></section>`; loadDetail(id).then(() => { if (route() === `offer/${id}`) renderOfferDetailBase(id); }); return; }
     renderOfferDetailBase(id);
     if (!activityOffers.has(id) && !publicOffers.has(id)) loadDetail(id).then(view => { if (view && route() === `offer/${id}`) renderOfferDetailBase(id); });
   };
 
   const renderOfferActiveBase = renderOfferActive;
   offerFlowDemoControls = () => '';
-  renderOfferActive = function liveRenderOfferActive(id) {
+  renderOfferActive = async function liveRenderOfferActive(id) {
+    if (!findOffer(id)) {
+      app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو المعاونة…</div></section>`;
+      await loadActivity().catch(() => {});
+      if (route() !== `offer/active/${id}`) return;
+      if (!findOffer(id) && !state.offerHistory.some(item => item.sourceOfferId === id)) await loadDetail(id, true);
+      if (route() !== `offer/active/${id}`) return;
+    }
     const archived = state.offerHistory.find(item => item.sourceOfferId === id);
     if (!findOffer(id) && archived) { navigate(`offer/active/${archived.id}`, { replace: true }); return; }
-    if (!findOffer(id)) { app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو المعاونة…</div></section>`; loadDetail(id, !publicOffers.has(id) && !activityOffers.has(id)).then(view => { if (view && route() === `offer/active/${id}`) renderOfferActiveBase(id); }); return; }
     renderOfferActiveBase(id);
   };
 
   const renderOfferCreateBase = renderOfferCreate;
   renderOfferCreate = function liveRenderOfferCreate(id) {
-    if (id && !findOffer(id)) { app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو العرض…</div></section>`; loadDetail(id).then(view => { if (view && route() === `offer/edit/${id}`) renderOfferCreate(id); }); return; }
+    if (id && !findOffer(id)) { app.innerHTML = `<section class="page-view"><div class="panel empty-state" role="status">${icon('loader-circle')}نحمّلو العرض…</div></section>`; loadDetail(id).then(() => { if (route() === `offer/edit/${id}`) renderOfferCreateBase(id); }); return; }
     renderOfferCreateBase(id);
     const expiry = document.getElementById('offer-expires');
     if (expiry) expiry.max = offerFormDateValue(Date.now() + 30 * 86400000);
@@ -231,14 +245,22 @@ if (window.FAZ3A_CONFIG?.live) {
     return true;
   };
 
-  async function sendLiveOfferMessage(offer, text) {
+  async function sendLiveOfferMessage(offer, text, fromComposer = false) {
     const body = String(text || '').trim();
-    if (!body || !offer.exchangeId) return;
+    if (!body || !offer.exchangeId || sendingMessages.has(offer.exchangeId)) return;
+    sendingMessages.add(offer.exchangeId);
     try {
       await offerCall('POST', `/exchanges/${offer.exchangeId}/messages`, { body });
+      const current = findOffer(offer.id);
+      if (fromComposer && current?.exchangeId === offer.exchangeId && current.draftMessage === text) {
+        current.draftMessage = '';
+        const input = document.getElementById('offer-message-input');
+        if (input?.dataset.offerChat === offer.id && input.value === text) input.value = '';
+      }
       await loadDetail(offer.sourceOfferId);
-      if (route() === `offer/active/${offer.id}`) renderOfferActive(offer.id);
+      refreshOfferMessages(offer.id);
     } catch (error) { toast(error.message); }
+    finally { sendingMessages.delete(offer.exchangeId); }
   }
 
   handleOfferFlowSubmit = function liveOfferSubmit(event) {
@@ -255,7 +277,7 @@ if (window.FAZ3A_CONFIG?.live) {
     if (event.target.id === 'offer-message-form') {
       event.preventDefault();
       const offer = findOffer(event.target.dataset.offerId);
-      if (offer) sendLiveOfferMessage(offer, new FormData(event.target).get('message'));
+      if (offer) sendLiveOfferMessage(offer, new FormData(event.target).get('message'), true);
       return true;
     }
     return false;
@@ -265,8 +287,20 @@ if (window.FAZ3A_CONFIG?.live) {
     if (document.visibilityState !== 'visible') return;
     const current = route();
     if (current === 'nearby/offers') loadPublic(true).catch(() => {});
+    const activeId = current.startsWith('offer/active/') ? current.slice(13) : null;
+    const before = activeId && findOffer(activeId);
     if (current === 'activity' || current.startsWith('offer/')) loadActivity(true).then(() => {
-      if (current.startsWith('offer/active/') && route() === current) renderOfferActive(current.slice(13));
+      if (!activeId || route() !== current) return;
+      const after = findOffer(activeId);
+      if (before?.status === 'reserved' && after?.status === 'reserved' && before.exchangeId === after.exchangeId && before.completionRequested === after.completionRequested && document.getElementById('offer-message-input')) {
+        if (before.messages.at(-1)?.id !== after.messages.at(-1)?.id) refreshOfferMessages(activeId);
+      } else {
+        const input = document.getElementById('offer-message-input');
+        const selection = input && document.activeElement === input && [input.selectionStart, input.selectionEnd];
+        renderOfferActive(activeId);
+        const next = document.getElementById('offer-message-input');
+        if (selection && next) { next.focus({ preventScroll: true }); next.setSelectionRange(...selection); }
+      }
     }).catch(() => {});
     if (current === 'profile' && isSignedIn()) fetch('/api/me', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(me => {
       if (!me) return;
