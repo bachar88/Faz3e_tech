@@ -97,6 +97,11 @@ class RequestCreate(Input):
     urgency: Urgency
     title: Title
     description: Description | None = None
+    meeting_note: str | None = Field(
+        default=None,
+        max_length=180,
+        description="Optional first message in the private request chat.",
+    )
     lon: TunisiaLon
     lat: TunisiaLat
     turnstile_token: Annotated[str, Field(min_length=1, max_length=2048)]
@@ -147,6 +152,10 @@ class AlertForHelper(BaseModel):
 class MyAlerts(BaseModel):
     alerts: list[AlertForHelper]
     active: list[RequestPrivate] = Field(description="Requests you accepted that are still going.")
+    history: list[RequestPublic] = Field(
+        default_factory=list,
+        description="Recently closed requests you helped with, when requested.",
+    )
 
 
 class AlertAck(Input):

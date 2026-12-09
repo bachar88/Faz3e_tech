@@ -365,7 +365,7 @@ document.addEventListener('click', event => {
       ui.category = 'all'; ui.urgency = 'all'; ui.radius = 3; ui.search = ''; demo.nearby = 'normal'; ui.listScroll = 0; ui.pageScroll = 0;
       render(); break;
     case 'reset-filters':
-      document.getElementById('filter-radius').value = '3';
+      document.getElementById('filter-radius').value = window.FAZ3A_CONFIG?.live ? '25' : '3';
       document.getElementById('filter-urgency').value = 'all';
       document.getElementById('filter-sort').value = 'nearest';
       break;

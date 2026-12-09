@@ -152,7 +152,7 @@
     watching: null,
     socket: null
   };
-  // The meeting-point note stays private: it is sent in the chat once a helper accepts.
+  // Older drafts published before meeting_note was supported may still need sending.
   const MEETINGS = 'faz3a-live-meetings-v1';
   const meetings = readJson(MEETINGS, {});
 
@@ -185,12 +185,14 @@
       if (helpers.length) {
         r.helper = helpers[0].nickname;
         r.helperProfile = { nickname: helpers.map(h => h.nickname).join('، '), helps: 0 };
-        r.rating = helpers.find(h => h.stars)?.stars || 0;
+        const confirmed = helpers.filter(h => h.confirmed_at);
+        r.rating = confirmed.length === 1 ? confirmed[0].stars || 0 : 0;
+        r.ratingsComplete = confirmed.length > 0 && confirmed.every(h => h.stars);
       }
     } else if (role === 'helper') {
       r.meeting = 'البلاصة بالضبط اللي حطّها صاحب الطلب.';
       const rec = { status, helper: 'me', messages, draftMessage: live.drafts.get(source.id) || '' };
-      if (r.official) r.participation = rec;
+      if (r.official) r.participation = { ...rec, status: status === 'open' ? 'accepted' : status };
       else Object.assign(r, rec, { status });
     }
     return r;
@@ -246,11 +248,12 @@
     }
   }
   async function loadMine() {
+    if (!live.me) { live.mine.clear(); return; }
+    const [authored, alerts] = await Promise.all([call('GET', '/me/requests'), call('GET', '/me/alerts?include_history=true')]);
     live.mine.clear();
-    if (!live.me) return;
-    const [authored, alerts] = await Promise.all([call('GET', '/me/requests'), call('GET', '/me/alerts')]);
     for (const item of authored) live.mine.set(item.id, item);
     for (const item of alerts.active) live.mine.set(item.id, item);
+    for (const item of alerts.history || []) live.mine.set(item.id, { ...item, my_role: 'helper' });
     for (const alert of alerts.alerts) if (!live.mine.has(alert.request.id)) live.full.set(alert.request.id, alert.request);
     sendMeetingNotes();
   }
@@ -332,21 +335,59 @@
   }
   async function ensureFull(id) {
     if (live.full.has(id) || live.mine.has(id)) return;
-    try { live.full.set(id, await call('GET', `/requests/${id}`)); } catch (error) { if (error.status === 404 || error.status === 422) live.full.set(id, null); else return; }
+    try { live.full.set(id, await call('GET', `/requests/${id}`)); } catch (error) {
+      if (error.status === 404 || error.status === 422) live.full.set(id, null);
+      else {
+        if (!findRequest(id) && route() === `request/${id}`) {
+          app.innerHTML = `<section class="page-view detail-view">${pageHeading('', '', 'nearby')}<div class="panel empty-state" role="status"><p>${errorText(error)}</p><button class="btn primary" data-action="retry-request">نعاود نجرّب</button></div></section>`;
+        }
+        return;
+      }
+    }
     rebuild();
     if (route() === `request/${id}`) render();
   }
+  const messageCursors = new Map(), messageLoads = new Set();
   async function ensureMessages(id, force = false) {
-    if (!force && live.messages.has(id)) return;
+    if (!live.mine.has(id) || messageLoads.has(id) || (!force && messageCursors.has(id))) return;
+    messageLoads.add(id);
+    let changed = false;
     try {
-      const list = await call('GET', `/requests/${id}/messages`);
-      const before = live.messages.get(id) || [];
-      const unread = new Set(before.filter(m => m.read === false).map(m => m.id));
-      const pending = before.filter(m => m.pending || m.failed);
-      live.messages.set(id, [...list.map(m => ({ ...m, read: !unread.has(m.id) })), ...pending]);
-    } catch { return; }
+      let after = messageCursors.get(id) || 0;
+      while (true) {
+        const rows = await call('GET', `/requests/${id}/messages?after=${after}`);
+        if (!live.mine.has(id)) return;
+        const messages = live.messages.get(id) || [];
+        const known = new Set(messages.map(m => m.id));
+        for (const row of rows) {
+          if (!known.has(row.id)) { messages.push({ ...row, read: true }); changed = true; }
+        }
+        messages.sort((a, b) => (Number(a.id) || Infinity) - (Number(b.id) || Infinity));
+        live.messages.set(id, messages);
+        after = rows.at(-1)?.id ?? after;
+        messageCursors.set(id, after);
+        if (rows.length < 500) break;
+      }
+    } catch { /* The next foreground sync retries from the last fetched page. */ }
+    finally { messageLoads.delete(id); }
+    if (!changed) return;
     rebuild();
-    refreshFlowMessages(id);
+    if (route() === `active/${id}` && !document.getElementById('message-list')) renderActive(id);
+    else refreshFlowMessages(id);
+  }
+  let syncingRequest = false;
+  async function syncActiveRequest(refreshStatus) {
+    const [screen, id] = route().split('/');
+    if (screen !== 'active' || !live.me || !liveReady || syncingRequest) return;
+    syncingRequest = true;
+    try {
+      const before = live.mine.get(id);
+      if (refreshStatus) await refreshMine();
+      if (route() !== `active/${id}`) return;
+      const current = live.mine.get(id);
+      if (before?.status !== current?.status || before?.accepted_count !== current?.accepted_count) renderActive(id);
+      if (current && (current.status !== 'open' || current.accepted_count > 0)) await ensureMessages(id, true);
+    } finally { syncingRequest = false; }
   }
   function setMine(view) { if (view?.my_role) { live.mine.set(view.id, view); live.full.delete(view.id); } }
 
@@ -363,6 +404,7 @@
       if (live.box) sendSocket({ type: 'view', bbox: live.box });
       if (live.watching) sendSocket({ type: 'watch', request_id: live.watching });
       refreshNearby(true);
+      syncActiveRequest(true);
     };
     socket.onmessage = event => { try { onEvent(JSON.parse(event.data)); } catch { /* Ignore a bad frame. */ } };
     socket.onclose = () => {
@@ -468,7 +510,8 @@
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
     if (route() === 'nearby') refreshNearby(true);
-    refreshMine().then(() => scheduleRebuild(route().split('/')[1]));
+    if (route().startsWith('active/')) syncActiveRequest(true);
+    else refreshMine().then(() => scheduleRebuild(route().split('/')[1]));
     if (!live.socket) connectSocket();
   });
 
@@ -499,7 +542,17 @@
     turnstileScript ||= new Promise((resolve, reject) => {
       const script = document.createElement('script');
       script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-      script.async = true; script.onload = resolve; script.onerror = reject;
+      const failed = () => {
+        clearTimeout(timer);
+        script.onerror = script.onload = null;
+        script.remove();
+        turnstileScript = null;
+        reject(new LiveError(0, 'turnstile_failed'));
+      };
+      const timer = setTimeout(failed, 15000);
+      script.async = true;
+      script.onload = () => { clearTimeout(timer); if (window.turnstile) resolve(); else failed(); };
+      script.onerror = failed;
       document.head.append(script);
     });
     return turnstileScript;
@@ -885,16 +938,19 @@
     try {
       const token = await humanToken('post_request', document.getElementById('request-form'));
       const [lat, lon] = submitted.coordinates;
+      const suggestion = submitted.aiSuggestion;
+      const useSuggestion = suggestion?.category === submitted.category && suggestion.title === submitted.title &&
+        suggestion.description === submitted.description && Object.hasOwn(NEEDS, suggestion.need);
       const created = await call('POST', '/requests', {
         category: submitted.category,
-        need: live.aiNeed?.category === submitted.category ? live.aiNeed.need : guessNeed(submitted.category, `${submitted.title} ${submitted.description}`),
+        need: useSuggestion ? suggestion.need : guessNeed(submitted.category, `${submitted.title} ${submitted.description}`),
         urgency: URGENCY_TO[submitted.urgency] || 2,
         title: submitted.title.trim().slice(0, 80),
         description: submitted.description.trim().slice(0, 500) || null,
+        meeting_note: submitted.meeting.trim() || null,
         lat: Number(lat.toFixed(6)), lon: Number(lon.toFixed(6)),
         turnstile_token: token
       });
-      if (submitted.meeting.trim()) { meetings[created.id] = { text: submitted.meeting.trim(), sent: false }; writeJson(MEETINGS, meetings); }
       setMine(created); live.pins.set(created.id, created); pinFetch?.changes.set(created.id, created); rebuild();
       delete requestDraftSlots[context.key];
       writeRequestDraftSlots();
@@ -933,7 +989,15 @@
   const activeActionsBase = activeActions;
   activeActions = function liveActiveActions(r) {
     const s = statusOf(r), owner = r.owner === 'me', id = r.id;
-    if (owner && s === 'open') return `<p class="flow-waiting-line">${icon('bell')}الجيران القراب وصلهم تنبيه. كي يقبل حد يعاونك، تلقاه هنا.</p>`;
+    if (owner && s === 'completed') {
+      const helpers = (live.mine.get(id)?.helpers || []).filter(h => h.confirmed_at);
+      if (helpers.length > 1) {
+        const rated = helpers.filter(h => h.stars).map(h => `<p><bdi>${esc(h.nickname)}</bdi> · ${h.stars}/5</p>`).join('');
+        return rated + (r.ratingsComplete ? '' : flowButton('rate', id, 'نقيّم معاون', 'secondary', 'star'));
+      }
+    }
+    if (owner && s === 'open' && r.official && r.volunteers > 0) return flowButton('open-chat', id, 'نحلّ المحادثة', 'secondary', 'message-circle');
+    if (owner && s === 'open') return `<p class="flow-waiting-line">${icon('bell')}كي يقبل جار يعاونك، تلقاه هنا.</p>`;
     if (owner && s === 'accepted') return `<div class="flow-actions">${flowButton('complete', id, 'المعاونة وصلتني', 'primary', 'check-circle')}${flowButton('open-chat', id, 'نحلّ المحادثة', 'secondary', 'message-circle')}</div>`;
     if (!owner && s === 'accepted') return `<div class="flow-actions">${flowButton('meeting', id, 'شوف البلاصة بالضبط', 'primary', 'navigation')}${flowButton('open-chat', id, 'نحلّ المحادثة', 'secondary', 'message-circle')}</div><p class="flow-waiting-line">${icon('clock')}كي تكمّل، صاحب الطلب يأكّد المعاونة.</p>`;
     if (!owner && s === 'completed') return `<div class="flow-actions"><a class="btn primary" href="#nearby">نرجع للطلبات</a></div>`;
@@ -952,7 +1016,7 @@
     const r = findRequest(id);
     if (r && isMine(r)) {
       watch(id);
-      if (['accepted', 'completed'].includes(statusOf(r))) ensureMessages(id);
+      if (flowConfirmed(r) || flowClosed(r)) ensureMessages(id);
     }
   };
   const showMeetingPointBase = showMeetingPoint;
@@ -968,6 +1032,19 @@
     body.querySelector('.field-hint')?.remove();
   };
 
+  function unratedHelpers(id) {
+    return (live.mine.get(id)?.helpers || []).filter(h => h.confirmed_at && !h.stars);
+  }
+  const openRatingBase = openRating;
+  openRating = function liveOpenRating(id) {
+    const helpers = unratedHelpers(id);
+    if (!helpers.length) return;
+    openRatingBase(id);
+    if ((live.mine.get(id)?.helpers.length || 0) > 1) {
+      const options = helpers.map(h => `<option value="${esc(h.nickname)}">${esc(h.nickname)}</option>`).join('');
+      document.querySelector('.rating-stars')?.insertAdjacentHTML('beforebegin', `<div class="form-field"><label for="rating-helper">شكون تحب تقيّم؟</label><select id="rating-helper">${options}</select></div>`);
+    }
+  };
   async function liveSend(id, text) {
     const value = String(text || '').trim().slice(0, 1000);
     if (!value) return;
@@ -1001,6 +1078,7 @@
     const target = event.target.closest('button,a[data-action]');
     if (!target || target.disabled) return;
     const stop = () => { event.preventDefault(); event.stopImmediatePropagation(); };
+    if (target.dataset.action === 'retry-request') { stop(); render(); return; }
     const flow = target.dataset.flowAction, id = target.dataset.flowId;
     if (target.dataset.authAction === 'logout') { stop(); logout(); return; }
     const liveAuth = target.dataset.liveAuth;
@@ -1037,16 +1115,17 @@
       stop();
       if (!rating) { document.getElementById('rating-error').textContent = 'اختار نجمة ولا اضغط «نعدّي».'; return; }
       const comment = document.getElementById('rating-comment')?.value.trim().slice(0, 280) || null;
-      const helpers = (live.mine.get(id)?.helpers || []).map(h => h.nickname);
-      act(target, () => Promise.all(helpers.map(helper => call('POST', `/requests/${id}/rating`, { helper, stars: rating, comment }))), async () => {
+      const helper = document.getElementById('rating-helper')?.value || unratedHelpers(id)[0]?.nickname;
+      if (!helper) { closeModal(); render(); return; }
+      act(target, () => call('POST', `/requests/${id}/rating`, { helper, stars: rating, comment }), async () => {
         closeModal(); await refreshMine(); render(); toast('التقييم تحفّظ. يعطيك الصحة.');
       });
     } else if (flow === 'confirm-cancel') {
       stop();
-      act(target, () => call('POST', `/requests/${id}/${owner ? 'cancel' : 'withdraw'}`, {}), async view => {
+      act(target, () => call('POST', `/requests/${id}/${owner ? 'cancel' : 'withdraw'}`, {}), async () => {
         closeModal();
-        if (owner) { setMine(view); rebuild(); render(); toast('طلبك تلغى.'); }
-        else { live.mine.delete(id); live.messages.delete(id); await refreshMine(); navigate('activity'); toast('انسحابك تحفّظ. الطلب رجع ظاهر للجيران.'); }
+        if (owner) { await refreshMine(); render(); toast('طلبك تلغى.'); }
+        else { live.mine.delete(id); live.messages.delete(id); messageCursors.delete(id); await refreshMine(); navigate('activity'); toast('انسحابك تحفّظ. الطلب رجع ظاهر للجيران.'); }
       });
     } else if (flow === 'renew' && owner) {
       stop();
@@ -1232,8 +1311,8 @@
     if (send) send.disabled = true;
     try {
       const result = await call('POST', '/ai/draft', { text: text.slice(0, 500) });
-      live.aiNeed = { category: result.category, need: result.need };
       aiPendingDraft = { category: result.category, title: result.title.slice(0, 75), description: text, urgency: URGENCY_OF[result.urgency] || 'today' };
+      aiPendingDraft.aiSuggestion = { category: result.category, title: aiPendingDraft.title, description: text, need: result.need };
       aiEnableApply();
       aiAddMessage('bot', `فهمت. حضّرتلك طلب في «${CATEGORIES[result.category].label}» (${NEEDS[result.need]?.label || ''}) بالعنوان «${result.title}». زيد بلاصة التلاقي، ثبّت، و انشر.`);
     } catch (error) {
@@ -1327,6 +1406,7 @@
   setInterval(syncHelper, 5000);
   // Public pins also recover when a socket silently misses a broadcast.
   setInterval(() => {
+    if (document.visibilityState === 'visible') syncActiveRequest(live.socket?.readyState !== 1);
     if (liveReady && document.visibilityState === 'visible' && (route() === 'nearby' || (live.me && placeChosen && live.socket?.readyState !== 1))) refreshNearby(true);
   }, 10000);
   setInterval(() => { if (!live.socket && document.visibilityState === 'visible') refreshMine().then(() => scheduleRebuild(route().split('/')[1])); }, 60000);

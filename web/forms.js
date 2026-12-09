@@ -32,6 +32,9 @@ function sanitizeRequestDraft(value) {
     if (typeof value[key] === 'string') fresh[key] = value[key];
   }
   if (CATEGORIES[value.category]) fresh.category = value.category;
+  if (value.aiSuggestion?.category === fresh.category && value.aiSuggestion?.title === fresh.title && value.aiSuggestion?.description === fresh.description) {
+    fresh.aiSuggestion = value.aiSuggestion;
+  }
   if (Object.hasOwn(AREAS, value.area) || Object.hasOwn(AREA_LABELS, value.area)) fresh.area = value.area;
   if (URGENCY[value.urgency]) fresh.urgency = value.urgency;
   fresh.coordinates = Array.isArray(value.coordinates) && value.coordinates.length === 2 && value.coordinates.every(Number.isFinite)

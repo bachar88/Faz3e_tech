@@ -108,15 +108,23 @@ async def create_request(
             lat=body.lat,
         ),
     )
-    await db.commit()
-    return await announce_posted(db, hub, labeler, matching, request_id, user.id)
+    return await announce_posted(db, hub, labeler, matching, request_id, user, body.meeting_note)
 
 
 async def announce_posted(
-    db: Db, hub: Events, labeler: Labeler, matching: Matching, request_id: UUID, author_id: UUID
+    db: Db,
+    hub: Events,
+    labeler: Labeler,
+    matching: Matching,
+    request_id: UUID,
+    user: CurrentUser,
+    meeting_note: str | None,
 ) -> RequestPrivate:
+    if meeting_note and (note := meeting_note.strip()):
+        await chat.add(db, request_id, user.id, user.nickname, f"بلاصة التلاقي: {note}")
+    await db.commit()
     matching.signal.set()
-    row, view = await _private_view(db, request_id, author_id)
+    row, view = await _private_view(db, request_id, user.id)
     hub.pin_created(row.pin())
     await store.record_event(db, request_id, "pinned")
     await db.commit()

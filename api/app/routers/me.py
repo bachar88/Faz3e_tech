@@ -137,11 +137,12 @@ async def my_requests(
 
 
 @router.get("/alerts", summary="Alerts I received, and requests I accepted")
-async def my_alerts(user: CurrentUser, db: Db) -> MyAlerts:
+async def my_alerts(user: CurrentUser, db: Db, include_history: bool = False) -> MyAlerts:
     waiting = await alert_store.inbox(db, user.id)
     active_ids = await alert_store.active_requests(db, user.id)
+    closed_ids = await alert_store.closed_requests(db, user.id) if include_history else []
     views = await store.read_requests(
-        db, [row.request_id for row in waiting] + active_ids, viewer=user.id
+        db, [row.request_id for row in waiting] + active_ids + closed_ids, viewer=user.id
     )
     alerts = []
     for row in waiting:
@@ -160,4 +161,8 @@ async def my_alerts(user: CurrentUser, db: Db) -> MyAlerts:
         )
     accepted = [views[request_id] for request_id in active_ids if request_id in views]
     parts = await store.private_parts(db, [request.id for request in accepted])
-    return MyAlerts(alerts=alerts, active=[parts.view(request, "helper") for request in accepted])
+    return MyAlerts(
+        alerts=alerts,
+        active=[parts.view(request, "helper") for request in accepted],
+        history=[views[id_].public() for id_ in closed_ids if id_ in views],
+    )

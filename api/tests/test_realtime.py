@@ -177,6 +177,28 @@ async def test_expiry_and_area_labels_reach_watchers(
     app.state.hub.watch_ended(UUID(request_id))
 
 
+async def test_posted_meeting_note_is_available_only_in_participant_chat(app: FastAPI) -> None:
+    author, _ = await person(app, "MeetingAuthor")
+    helper, _ = await person(app, "MeetingHelper")
+    note = "Meet at the blue gate."
+    posted = await author.post("/requests", json=request_body(meeting_note=note))
+    assert posted.status_code == 201
+    url = f"/requests/{posted.json()['id']}"
+    assert note not in (await helper.get(url)).text
+    assert (await helper.get(f"{url}/messages")).status_code == 403
+    assert (await helper.post(f"{url}/accept")).status_code == 200
+    [message] = (await helper.get(f"{url}/messages")).json()
+    assert message["body"] == f"بلاصة التلاقي: {note}"
+    assert not message["mine"]
+    assert (await author.post(f"{url}/confirm")).status_code == 200
+    inbox = (await helper.get("/me/alerts?include_history=true")).json()
+    assert inbox["active"] == []
+    [closed] = inbox["history"]
+    assert closed["id"] == posted.json()["id"]
+    assert "exact" not in closed
+    assert note not in str(closed)
+
+
 async def test_the_author_and_helpers_chat(app: FastAPI, events: Events) -> None:
     author, author_id = await person(app, "ChatAuthor")
     helper, helper_id = await person(app, "ChatHelper")

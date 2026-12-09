@@ -2,7 +2,9 @@
 
 // Nearby offers use local sample data; they never add pins to the request map.
 const OFFER_CLOSED_STATES = new Set(['completed', 'cancelled', 'expired', 'declined', 'withdrawn']);
-const offerBrowse = { category: 'all', search: '', kind: 'all', sort: 'nearest', scroll: 0, state: 'normal' };
+const OFFER_DEFAULT_RADIUS = window.FAZ3A_CONFIG?.live ? 25 : 3;
+const OFFER_RADII = window.FAZ3A_CONFIG?.live ? [1, 3, 5, 10, 25, 50] : [1, 3, 5];
+const offerBrowse = { category: 'all', search: '', kind: 'all', sort: 'nearest', scroll: 0, state: 'normal', radius: OFFER_DEFAULT_RADIUS };
 let offerLoadTimer = null;
 let offerExpiryTimer = null;
 
@@ -73,14 +75,15 @@ function scheduleOfferExpiry() {
 }
 function resetOffersUI() {
   clearTimeout(offerLoadTimer); clearTimeout(offerExpiryTimer);
-  Object.assign(offerBrowse,{category:'all',search:'',kind:'all',sort:'nearest',scroll:0,state:'normal'});
+  Object.assign(offerBrowse,{category:'all',search:'',kind:'all',sort:'nearest',scroll:0,state:'normal',radius:OFFER_DEFAULT_RADIUS});
 }
 function nearbyModeLinks(selected) {
   return `<nav class="nearby-modes" aria-label="نوع المعاونة القريبة"><a href="#nearby" class="${selected === 'requests' ? 'active' : ''}" ${selected === 'requests' ? 'aria-current="page"' : ''}>طلبات معاونة</a><a href="#nearby/offers" class="${selected === 'offers' ? 'active' : ''}" ${selected === 'offers' ? 'aria-current="page"' : ''}>معاونة متوفّرة</a></nav>`;
 }
 
 function nearbyIntro(selected) {
-  return `<h1 class="community-slogan"><span class="slogan-copy">مع بعضنا تونس خير</span><span class="tunisia-badge"><img src="assets/tunisia.svg" alt="علم تونس" width="30" height="20"></span></h1>${nearbyModeLinks(selected)}<button class="location-trigger" data-action="location">${icon('map-pin')}<span>${esc(areaLabel(ui.area))} <span class="text-muted">· في حدود ${ui.radius} كم</span></span>${icon('chevron-down')}</button>`;
+  const radius = selected === 'offers' ? offerBrowse.radius : ui.radius;
+  return `<h1 class="community-slogan"><span class="slogan-copy">مع بعضنا تونس خير</span><span class="tunisia-badge"><img src="assets/tunisia.svg" alt="علم تونس" width="30" height="20"></span></h1>${nearbyModeLinks(selected)}<button class="location-trigger" data-action="location">${icon('map-pin')}<span>${esc(areaLabel(ui.area))} <span class="text-muted">· في حدود ${radius} كم</span></span>${icon('chevron-down')}</button>`;
 }
 
 function nearbyBrowseControls(selected) {
@@ -99,7 +102,7 @@ function filteredOffers() {
   return (state.offers || []).filter(o => o.status === 'available' && o.interest?.status !== 'pending' && o.expiresAt > Date.now()
     && (offerBrowse.category === 'all' || o.category === offerBrowse.category)
     && (offerBrowse.kind === 'all' || o.kind === offerBrowse.kind)
-    && offerDistance(o) <= ui.radius
+    && offerDistance(o) <= offerBrowse.radius
     && `${o.title} ${o.description} ${areaLabel(o.area)} ${CATEGORIES[o.category]?.label || ''}`.toLowerCase().includes(q))
     .sort((a,b) => offerBrowse.sort === 'recent' ? b.createdAt-a.createdAt : offerBrowse.sort === 'ending' ? a.expiresAt-b.expiresAt : offerDistance(a)-offerDistance(b));
 }
@@ -119,7 +122,7 @@ function renderOffers() {
   app.innerHTML = `${demo.offline ? offlineNotice() : ''}<section class="page-view offers-view discovery-view">
     <div class="offers-heading discovery-intro">${nearbyIntro('offers')}</div>
     <div class="offers-controls discovery-controls">${nearbyBrowseControls('offers')}</div>
-    <div class="offers-list-heading discovery-toolbar"><h2>معاونات متوفّرة <span class="count" id="offer-count"></span></h2><div class="list-actions"><button class="filter-button ${ui.radius !== 3 || offerBrowse.kind !== 'all' || offerBrowse.sort !== 'nearest' ? 'has-filters' : ''}" data-offer-browse="filters" aria-label="صفّي المعاونات المتوفّرة">${icon('sliders-horizontal')}</button><span class="offers-sort-label" id="offer-sort-label"></span></div></div>
+    <div class="offers-list-heading discovery-toolbar"><h2>معاونات متوفّرة <span class="count" id="offer-count"></span></h2><div class="list-actions"><button class="filter-button ${offerBrowse.radius !== OFFER_DEFAULT_RADIUS || offerBrowse.kind !== 'all' || offerBrowse.sort !== 'nearest' ? 'has-filters' : ''}" data-offer-browse="filters" aria-label="صفّي المعاونات المتوفّرة">${icon('sliders-horizontal')}</button><span class="offers-sort-label" id="offer-sort-label"></span></div></div>
     <div class="offers-content"><p class="offers-intro">حاجات تتعطى ووقت للمعاونة، من ناس قريبة ليك.</p>
     <div class="offer-grid" id="offer-results" aria-label="المعاونات المتوفّرة القريبة"></div><p class="offers-result-status sr-only" id="offer-result-status" role="status" aria-live="polite"></p>
     <button class="text-button medicine-offer-link" data-offer-browse="medicine">${icon('info')}عندي أدوية نحب نتبرّع بيهم</button></div>
@@ -143,7 +146,7 @@ function renderOfferResults() {
   document.getElementById('offer-result-status').textContent = kind === 'normal' ? `${offers.length} معاونات متوفّرة` : kind === 'empty' ? 'ما فمّاش نتائج لبحثك' : '';
 }
 function showOfferFilters() {
-  openModal('لوّج على معاونة تواتيك', `<div class="form-field"><label for="offer-filter-kind">شنوة تلوّج عليه</label><select id="offer-filter-kind"><option value="all">حاجات ووقت للمعاونة</option><option value="give" ${offerBrowse.kind === 'give' ? 'selected' : ''}>حاجة تتعطى</option><option value="time" ${offerBrowse.kind === 'time' ? 'selected' : ''}>وقت للمعاونة</option></select></div><div class="form-field"><label for="offer-filter-radius">قدّاش نبعد في البحث</label><select id="offer-filter-radius">${[1,3,5].map(n=>`<option value="${n}" ${ui.radius === n ? 'selected' : ''}>في حدود ${n} كم</option>`).join('')}</select></div><div class="form-field"><label for="offer-filter-sort">رتّب حسب</label><select id="offer-filter-sort"><option value="nearest">الأقرب ليك</option><option value="recent" ${offerBrowse.sort === 'recent' ? 'selected' : ''}>الأجدد الأوّل</option><option value="ending" ${offerBrowse.sort === 'ending' ? 'selected' : ''}>اللي يوفى وقتو قبل</option></select></div>`, '<button class="btn secondary" data-offer-browse="reset-filters">نرجّع الأصل</button><button class="btn primary" data-offer-browse="apply-filters">ورّيني المعاونات</button>');
+  openModal('لوّج على معاونة تواتيك', `<div class="form-field"><label for="offer-filter-kind">شنوة تلوّج عليه</label><select id="offer-filter-kind"><option value="all">حاجات ووقت للمعاونة</option><option value="give" ${offerBrowse.kind === 'give' ? 'selected' : ''}>حاجة تتعطى</option><option value="time" ${offerBrowse.kind === 'time' ? 'selected' : ''}>وقت للمعاونة</option></select></div><div class="form-field"><label for="offer-filter-radius">قدّاش نبعد في البحث</label><select id="offer-filter-radius">${OFFER_RADII.map(n=>`<option value="${n}" ${offerBrowse.radius === n ? 'selected' : ''}>في حدود ${n} كم</option>`).join('')}</select></div><div class="form-field"><label for="offer-filter-sort">رتّب حسب</label><select id="offer-filter-sort"><option value="nearest">الأقرب ليك</option><option value="recent" ${offerBrowse.sort === 'recent' ? 'selected' : ''}>الأجدد الأوّل</option><option value="ending" ${offerBrowse.sort === 'ending' ? 'selected' : ''}>اللي يوفى وقتو قبل</option></select></div>`, '<button class="btn secondary" data-offer-browse="reset-filters">نرجّع الأصل</button><button class="btn primary" data-offer-browse="apply-filters">ورّيني المعاونات</button>');
 }
 function showMedicineOfferInfo() {
   openModal('الأدوية عندها مسار خاص', `<div class="medicine-offer-intro">${icon('heart')}<h3>التبرّع بالأدوية يتراجع مع جهة صحّية مخوّلة.</h3></div><p>الأدوية ما تتنشرش هنا كعرض بين الأفراد. يلزم صيدلي ولا جهة صحّية مخوّلة يراجع شنوّة ينجم يتقبل وكيفاش.</p><div class="privacy-note">${icon('info')}<span>المسار هذا موش متاح عبر فزعة توا. اسأل صيدلي على الطريقة المناسبة للتصرّف في الأدوية اللي عندك.</span></div><p>تنجم تعرض مستلزمات بحالة باهية، كيما مشّاية، ولا وقت للمعاونة في الحومة.</p>`, '<button class="btn primary full" data-action="close-modal">فهمت، نرجع</button>');
@@ -158,10 +161,10 @@ function handleOfferBrowseClick(target) {
   if (!action) return false;
   if (action === 'filters') showOfferFilters();
   else if (action === 'medicine') showMedicineOfferInfo();
-  else if (action === 'clear') { Object.assign(offerBrowse,{category:'all',search:'',kind:'all',sort:'nearest',scroll:0,state:'normal'}); ui.radius=3; render(); }
+  else if (action === 'clear') { Object.assign(offerBrowse,{category:'all',search:'',kind:'all',sort:'nearest',scroll:0,state:'normal'}); offerBrowse.radius=OFFER_DEFAULT_RADIUS; render(); }
   else if (action === 'retry') { offerBrowse.state='loading'; render(); }
-  else if (action === 'reset-filters') { document.getElementById('offer-filter-kind').value='all'; document.getElementById('offer-filter-radius').value='3'; document.getElementById('offer-filter-sort').value='nearest'; }
-  else if (action === 'apply-filters') { offerBrowse.kind=document.getElementById('offer-filter-kind').value; ui.radius=Number(document.getElementById('offer-filter-radius').value); offerBrowse.sort=document.getElementById('offer-filter-sort').value; offerBrowse.scroll=0; closeModal(); render(); }
+  else if (action === 'reset-filters') { document.getElementById('offer-filter-kind').value='all'; document.getElementById('offer-filter-radius').value=String(OFFER_DEFAULT_RADIUS); document.getElementById('offer-filter-sort').value='nearest'; }
+  else if (action === 'apply-filters') { offerBrowse.kind=document.getElementById('offer-filter-kind').value; offerBrowse.radius=Number(document.getElementById('offer-filter-radius').value); offerBrowse.sort=document.getElementById('offer-filter-sort').value; offerBrowse.scroll=0; closeModal(); render(); }
   return true;
 }
 function handleOfferBrowseInput(event) {

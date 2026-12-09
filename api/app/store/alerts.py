@@ -46,6 +46,16 @@ async def active_requests(db: AsyncSession, helper_id: UUID) -> list[UUID]:
     return list((await db.scalars(_ACTIVE, {"helper": helper_id})).all())
 
 
+async def closed_requests(db: AsyncSession, helper_id: UUID) -> list[UUID]:
+    query = text("""
+        SELECT r.id FROM assignments x JOIN requests r ON r.id = x.request_id
+        WHERE x.helper_id = :helper AND x.withdrawn_at IS NULL
+          AND r.status IN ('confirmed', 'expired', 'cancelled')
+        ORDER BY r.closed_at DESC, r.id LIMIT 100
+    """)
+    return list((await db.scalars(query, {"helper": helper_id})).all())
+
+
 DeclineResult = Literal["declined", "not_alerted", "already_answered"]
 
 _DECLINE = text("""

@@ -1733,6 +1733,11 @@ export interface components {
              * @description Requests you accepted that are still going.
              */
             active: components["schemas"]["RequestPrivate"][];
+            /**
+             * History
+             * @description Recently closed requests you helped with, when requested.
+             */
+            history?: components["schemas"]["RequestPublic"][];
         };
         /** Navigation */
         Navigation: {
@@ -1829,6 +1834,11 @@ export interface components {
             title: string;
             /** Description */
             description?: string | null;
+            /**
+             * Meeting Note
+             * @description Optional first message in the private request chat.
+             */
+            meeting_note?: string | null;
             /**
              * Lon
              * @description Inside Tunisia: 7.52 to 11.60
@@ -2270,6 +2280,11 @@ export interface components {
             title: string;
             /** Description */
             description?: string | null;
+            /**
+             * Meeting Note
+             * @description Optional first message in the private request chat.
+             */
+            meeting_note?: string | null;
             /**
              * Lon
              * @description Inside Tunisia: 7.52 to 11.60
@@ -3731,7 +3746,9 @@ export interface operations {
     };
     my_alerts: {
         parameters: {
-            query?: never;
+            query?: {
+                include_history?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3758,6 +3775,15 @@ export interface operations {
             };
             /** @description Not allowed for you */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

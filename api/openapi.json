@@ -946,6 +946,18 @@
         ],
         "summary": "Alerts I received, and requests I accepted",
         "operationId": "my_alerts",
+        "parameters": [
+          {
+            "name": "include_history",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Include History"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -969,6 +981,16 @@
           },
           "403": {
             "description": "Not allowed for you",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
@@ -5763,6 +5785,14 @@
             "type": "array",
             "title": "Active",
             "description": "Requests you accepted that are still going."
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/RequestPublic"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Recently closed requests you helped with, when requested."
           }
         },
         "type": "object",
@@ -6028,6 +6058,19 @@
               }
             ],
             "title": "Description"
+          },
+          "meeting_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Note",
+            "description": "Optional first message in the private request chat."
           },
           "lon": {
             "type": "number",
@@ -7178,6 +7221,19 @@
               }
             ],
             "title": "Description"
+          },
+          "meeting_note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meeting Note",
+            "description": "Optional first message in the private request chat."
           },
           "lon": {
             "type": "number",

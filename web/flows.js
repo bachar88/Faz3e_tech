@@ -6,7 +6,10 @@ const FLOW_CONFIRMED = new Set(['accepted', 'progress', 'arrived', 'awaiting']);
 const flowMessageTimers = new Map();
 
 function flowClosed(r) { return FLOW_CLOSED.has(statusOf(r)); }
-function flowConfirmed(r) { return FLOW_CONFIRMED.has(statusOf(r)); }
+function flowConfirmed(r) {
+  return FLOW_CONFIRMED.has(statusOf(r)) ||
+    Boolean(window.FAZ3A_CONFIG?.live && r.owner === 'me' && r.official && statusOf(r) === 'open' && r.volunteers > 0);
+}
 function flowMessages(r) { return record(r).messages || []; }
 function flowUnread(r) { return flowMessages(r).filter(m => m.from === 'them' && !m.read).length; }
 function unreadCount() {
@@ -53,7 +56,9 @@ function flowPerson(r) {
 
 function flowPersonCard(person, label) {
   if (!person) return '';
-  return `<div class="flow-person-section"><p class="flow-kicker">${label}</p><div class="person-card"><span class="avatar ${person.official ? 'organization-avatar' : ''}" aria-hidden="true">${person.official ? icon('building-2') : esc(person.nickname.slice(0, 2).toUpperCase())}</span><div class="person-info"><strong dir="auto">${esc(person.nickname)}</strong><span>${person.official ? 'جمعية · حساب للعرض' : `${person.helps || 0} معاونات مؤكّدة`}</span></div></div>${person.note ? `<p class="flow-offer-note" dir="auto">${esc(person.note)}</p>` : ''}</div>`;
+  const caption = window.FAZ3A_CONFIG?.live ? (person.official ? 'طلب رسمي' : '') :
+    (person.official ? 'جمعية · حساب للعرض' : `${Number(person.helps) || 0} معاونات مؤكّدة`);
+  return `<div class="flow-person-section"><p class="flow-kicker">${label}</p><div class="person-card"><span class="avatar ${person.official ? 'organization-avatar' : ''}" aria-hidden="true">${person.official ? icon('building-2') : esc(person.nickname.slice(0, 2).toUpperCase())}</span><div class="person-info"><strong dir="auto">${esc(person.nickname)}</strong>${caption ? `<span>${caption}</span>` : ''}</div></div>${person.note ? `<p class="flow-offer-note" dir="auto">${esc(person.note)}</p>` : ''}</div>`;
 }
 
 function flowApproxMap(r, confirmed = false) {
@@ -87,10 +92,10 @@ function renderDetail(id) {
           <div class="flow-fact-row"><span>${icon('hand-helping')}شنوة يلزم</span><strong dir="auto">${esc(r.needed || 'معاونة من جار قريب')}</strong></div>
           ${r.official ? `<div class="flow-fact-row"><span>${icon('users')}المتطوّعين</span><strong>${r.volunteers || 0} من ${r.capacity} بلايص</strong></div>` : ''}
         </div>
-        <div class="panel flow-person-panel">${flowPersonCard({ nickname: r.nickname, helps: r.helps || 0, official: r.official }, r.official ? 'تنظّم فيها' : 'صاحب الطلب')}<p class="field-hint">${r.official ? 'معلومات الجمعية في النسخة هاذي أمثلة للعرض.' : 'الاسم المستعار يظهر للناس. تفاصيل التلاقي تتشارك بعد التأكيد.'}</p></div>
+        <div class="panel flow-person-panel">${flowPersonCard({ nickname: r.nickname, helps: r.helps || 0, official: r.official }, r.official ? 'تنظّم فيها' : 'صاحب الطلب')}<p class="field-hint">${r.official && !window.FAZ3A_CONFIG?.live ? 'معلومات الجمعية في النسخة هاذي أمثلة للعرض.' : 'الاسم المستعار يظهر للناس. تفاصيل التلاقي تتشارك بعد التأكيد.'}</p></div>
       </div>
       <aside class="detail-aside">
-        <div class="panel map-detail-panel">${flowApproxMap(r)}<div class="privacy-note">${icon('lock')}<p><strong>الحومة ظاهرة بالتقريب.</strong><br>بلاصة التلاقي تظهر بعد ما صاحب الطلب يقبل المعاونة.</p></div></div>
+        <div class="panel map-detail-panel">${flowApproxMap(r)}<div class="privacy-note">${icon('lock')}<p><strong>الحومة ظاهرة بالتقريب.</strong><br>بلاصة التلاقي تظهر بعد قبول المعاونة.</p></div></div>
         <div class="panel detail-actions"><h2>${heading}</h2><p>${description}</p><div class="sticky-action">${action}</div><span class="field-hint">${icon('lock')}نومرو تليفونك يبقى خاص.</span></div>
       </aside>
     </div>
@@ -123,11 +128,15 @@ function flowNextAction(r) {
   const s = statusOf(r), owner = r.owner === 'me';
   if (s === 'pending') return owner ? 'شوف العرض وأكّد اللي يناسبك' : 'صاحب الطلب يراجع عرضك';
   if (s === 'open') return r.noResponse ? 'تنجم تبدّل التفاصيل ولا توسّع البحث' : r.lastOffer === 'withdrawn' ? 'المعاون انسحب وطلبك رجع محلول' : r.lastOffer === 'declined' ? 'طلبك مازال ظاهر للمعاونين' : 'تستنى في شكون يعاونك';
+  if (window.FAZ3A_CONFIG?.live && !owner) {
+    if (s === 'accepted') return 'تفاهم مع صاحب الطلب على التلاقي';
+    if (s === 'completed') return 'المعاونة تأكّدت والطلب تسكّر';
+  }
   if (s === 'accepted') return owner ? 'تفاهم مع المعاون على التلاقي' : 'تفاهم على التلاقي وبعد أكّد اللي إنت في الثنيّة';
   if (s === 'progress') return owner ? 'المعاون في الثنيّة' : 'كي توصل، أعلم صاحب الطلب';
   if (s === 'arrived') return owner ? 'كي توصلك المعاونة، أكّدها' : 'كي تكمّل، أعلم صاحب الطلب';
   if (s === 'awaiting') return owner ? 'أكّد اللي المعاونة وصلتك' : 'تستنى في تأكيد صاحب الطلب';
-  if (s === 'completed') return record(r).rating ? 'المعاونة والتقييم تحفّظو' : 'تنجم تزيد تقييم، كان تحب';
+  if (s === 'completed') return record(r).rating || r.ratingsComplete ? 'المعاونة والتقييم تحفّظو' : 'تنجم تزيد تقييم، كان تحب';
   if (s === 'expired') return owner ? 'جدّد الطلب كان مازلت تستحق' : 'وفى وقت الطلب';
   if (s === 'declined') return 'تنجم تلقى شكون آخر يستحق معاونتك';
   if (s === 'withdrawn') return r.helperWithdrew ? 'المعاون انسحب. طلبك الأصلي رجع محلول' : 'انسحابك تحفّظ والطلب ينجم يلقى معاون آخر';
@@ -163,12 +172,20 @@ function renderActivity() {
 function flowTimeline(r) {
   const s = statusOf(r);
   if (['cancelled', 'expired', 'declined', 'withdrawn'].includes(s)) return '';
-  const pos = s === 'open' ? 0 : s === 'pending' ? 1 : s === 'accepted' ? 2 : s === 'completed' ? 4 : 3;
-  return `<ol class="flow-timeline" aria-label="مراحل المعاونة">${['الطلب', 'العرض', 'التأكيد', 'المعاونة', 'وفات'].map((label, index) => `<li class="${index < pos ? 'done' : index === pos ? 'current' : ''}" ${index === pos ? 'aria-current="step"' : ''}><span class="timeline-dot">${index < pos ? icon('check') : `<span class="sr-only">${index + 1}</span>`}</span><span>${label}</span></li>`).join('')}</ol>`;
+  const live = window.FAZ3A_CONFIG?.live;
+  const steps = live ? ['الطلب', 'المعاونة', 'وفات'] : ['الطلب', 'العرض', 'التأكيد', 'المعاونة', 'وفات'];
+  const pos = live ? ['open', 'accepted', 'completed'].indexOf(s) :
+    s === 'open' ? 0 : s === 'pending' ? 1 : s === 'accepted' ? 2 : s === 'completed' ? 4 : 3;
+  return `<ol class="flow-timeline" aria-label="مراحل المعاونة">${steps.map((label, index) => `<li class="${index < pos ? 'done' : index === pos ? 'current' : ''}" ${index === pos ? 'aria-current="step"' : ''}><span class="timeline-dot">${index < pos ? icon('check') : `<span class="sr-only">${index + 1}</span>`}</span><span>${label}</span></li>`).join('')}</ol>`;
 }
 
 function flowStatusDescription(r) {
   const s = statusOf(r), owner = r.owner === 'me';
+  if (window.FAZ3A_CONFIG?.live) {
+    if (s === 'open' && r.official && r.volunteers > 0) return 'التسجيل مازال محلول. تنجم تحكي مع المتطوّعين اللي قبلوا.';
+    if (s === 'open') return 'طلبك ظاهر في الخريطة.';
+    if (s === 'accepted') return 'المعاونة تأكّدت. تفاهمو على بلاصة التلاقي في المحادثة الخاصة.';
+  }
   if (s === 'pending') return owner ? 'شوف شكون ينجم يعاونك. إنت تختار قبل ما تتشارك بلاصة التلاقي.' : 'عرضك وصل. بلاصة التلاقي والمحادثة يتحلّو بعد التأكيد.';
   if (s === 'open') return r.noResponse ? 'ما وصلك حتى عرض لتوا. تنجم توضّح الطلب أكثر ولا توسّع المسافة.' : r.lastOffer === 'withdrawn' ? 'المعاون انسحب. طلبك رجع ظاهر في الحومة باش يوصلك عرض آخر، والمحادثة السابقة محفوظة.' : r.lastOffer === 'declined' ? 'العرض ترفض وطلبك مازال محلول. تستنى في عرض آخر.' : 'طلبك ظاهر في الحومة. تنجم تبدّل التفاصيل مادام ما تأكّد حتى معاون.';
   if (s === 'completed') return 'المعاونة تأكّدت والطلب تسكّر. يعطيك الصحة على وقفتك مع حومتك.';
@@ -240,7 +257,7 @@ function renderActive(id) {
         ${flowDemoControls(r)}
       </div>
       <aside class="side-column">
-        <div class="panel flow-meeting-panel"><h2 class="panel-heading">${confirmed ? 'بلاصة التلاقي' : 'تفاصيل الطلب'}</h2>${flowApproxMap(r, confirmed)}<div class="flow-meeting-copy"><span>${icon('map-pin')}${esc(areaLabel(r.area))}</span><p dir="auto">${confirmed ? esc(r.meeting) : closed ? 'بلاصة التلاقي الخاصة تتخبّى كي يتسكّر الطلب.' : 'بلاصة التلاقي تظهر كان بعد ما صاحب الطلب يأكّد المعاونة.'}</p></div>${confirmed ? flowButton('meeting', id, 'شوف بلاصة التلاقي', 'secondary full', 'map') : `<p class="flow-private-label">${icon('lock')}${closed ? 'بلاصة التلاقي الخاصة مخفيّة' : 'البلاصة بالضبط مازالت خاصة'}</p>`}<div class="flow-fact-row"><span>${icon('clock')}وقتاش</span><strong>${URGENCY[r.urgency]}</strong></div><details class="flow-request-description"><summary>تفاصيل الطلب</summary><p dir="auto">${esc(r.description)}</p></details></div>
+        <div class="panel flow-meeting-panel"><h2 class="panel-heading">${confirmed ? 'بلاصة التلاقي' : 'تفاصيل الطلب'}</h2>${flowApproxMap(r, confirmed)}<div class="flow-meeting-copy"><span>${icon('map-pin')}${esc(areaLabel(r.area))}</span><p dir="auto">${confirmed ? esc(r.meeting) : closed ? 'بلاصة التلاقي الخاصة تتخبّى كي يتسكّر الطلب.' : 'بلاصة التلاقي تظهر بعد قبول المعاونة.'}</p></div>${confirmed ? flowButton('meeting', id, 'شوف بلاصة التلاقي', 'secondary full', 'map') : `<p class="flow-private-label">${icon('lock')}${closed ? 'بلاصة التلاقي الخاصة مخفيّة' : 'البلاصة بالضبط مازالت خاصة'}</p>`}<div class="flow-fact-row"><span>${icon('clock')}وقتاش</span><strong>${URGENCY[r.urgency]}</strong></div><details class="flow-request-description"><summary>تفاصيل الطلب</summary><p dir="auto">${esc(r.description)}</p></details></div>
         ${!closed ? flowButton('cancel', id, owner ? 'نلغي الطلب' : s === 'pending' ? 'نسحب عرضي' : 'ننسحب من المعاونة', 'ghost danger full') : ''}
       </aside>
     </div>

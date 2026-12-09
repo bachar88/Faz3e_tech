@@ -105,5 +105,4 @@ async def create_official_request(
             blood_groups=body.blood_groups,
         ),
     )
-    await db.commit()
-    return await announce_posted(db, hub, labeler, matching, request_id, user.id)
+    return await announce_posted(db, hub, labeler, matching, request_id, user, body.meeting_note)

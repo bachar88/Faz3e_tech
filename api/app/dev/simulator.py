@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.auth.sessions import COOKIE, start_session
+from app.auth.sessions import COOKIE, start_session, token_hash
 from app.dev.seed import NEED_WEIGHTS, SPREAD_M, TITLES, pick_city, point_near
 from app.domain.catalog import NEEDS
 from app.push.sim import SimulatedAlert, SimulatedSink
@@ -55,7 +55,7 @@ WHERE r.id = :request
 ORDER BY ST_Distance(hp.geog, COALESCE(r.exact_geog, r.public_geog))
 LIMIT 1
 """)
-_FORGET_SESSIONS = text("DELETE FROM sessions WHERE user_id = ANY(CAST(:ids AS uuid[]))")
+_FORGET_SESSIONS = text("DELETE FROM sessions WHERE token_hash = ANY(CAST(:hashes AS bytea[]))")
 
 
 class NothingToSimulate(Exception):  # noqa: N818
@@ -101,6 +101,7 @@ class Simulator:
         self._started_at: datetime | None = None
         self._people: list[UUID] = []
         self._tokens: dict[UUID, str] = {}
+        self._session_hashes: set[bytes] = set()
         self._confirming: set[UUID] = set()
         self._tasks: set[asyncio.Task[None]] = set()
         self._loop_task: asyncio.Task[None] | None = None
@@ -319,6 +320,8 @@ class Simulator:
         if token is None:
             async with self._sessionmaker() as db:
                 token = await start_session(db, user_id)
+                # A worker may be cancelled while its commit is finishing.
+                self._session_hashes.add(token_hash(token))
                 await db.commit()
             self._tokens[user_id] = token
         return token
@@ -342,9 +345,10 @@ class Simulator:
         log.warning("sim.call_failed", step=step, status=response.status_code, code=code)
 
     async def _forget_sessions(self) -> None:
-        if not self._tokens:
+        if not self._session_hashes:
             return
         async with self._sessionmaker() as db:
-            await db.execute(_FORGET_SESSIONS, {"ids": list(self._tokens)})
+            await db.execute(_FORGET_SESSIONS, {"hashes": list(self._session_hashes)})
             await db.commit()
         self._tokens.clear()
+        self._session_hashes.clear()

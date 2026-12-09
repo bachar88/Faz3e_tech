@@ -70,11 +70,14 @@ if (window.FAZ3A_CONFIG?.live) {
   }
 
   async function loadPublic(force = false) {
-    if (publicLoading) return publicLoading;
     const [lat, lon] = AREAS[ui.area] || CENTER;
-    const place = `${lat},${lon},${ui.radius}`;
-    if (!force && place === publicPlace && Date.now() - publicLoadedAt < 12000) return;
-    publicLoading = offerCall('GET', `?lat=${lat}&lon=${lon}&radius_km=${ui.radius}`).then(list => {
+    const place = `${lat},${lon},${offerBrowse.radius}`;
+    if (publicLoading?.place === place) return publicLoading.promise;
+    if (!publicLoading && !force && place === publicPlace && offerBrowse.state === 'normal' && Date.now() - publicLoadedAt < 12000) return;
+    const job = { place };
+    publicLoading = job;
+    job.promise = offerCall('GET', `?lat=${lat}&lon=${lon}&radius_km=${offerBrowse.radius}`).then(list => {
+      if (publicLoading !== job) return;
       publicOffers.clear();
       for (const view of list) publicOffers.set(view.id, recordFromOffer(view));
       publicPlace = place;
@@ -83,11 +86,12 @@ if (window.FAZ3A_CONFIG?.live) {
       rebuildOfferState();
       if (route() === 'nearby/offers') renderOfferResults();
     }).catch(error => {
+      if (publicLoading !== job) return;
       offerBrowse.state = 'error';
       if (route() === 'nearby/offers') renderOfferResults();
       throw error;
-    }).finally(() => { publicLoading = null; });
-    return publicLoading;
+    }).finally(() => { if (publicLoading === job) publicLoading = null; });
+    return job.promise;
   }
 
   async function loadActivity(force = false) {
@@ -125,6 +129,7 @@ if (window.FAZ3A_CONFIG?.live) {
   renderOffers = function liveRenderOffers() {
     if (!publicLoadedAt) offerBrowse.state = 'loading';
     renderOffersBase();
+    clearTimeout(offerLoadTimer);
     loadPublic().catch(() => {});
     loadActivity().catch(() => {});
   };
