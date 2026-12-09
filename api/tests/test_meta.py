@@ -107,9 +107,12 @@ def test_prod_requires_a_real_sender_and_ai_provider() -> None:
         "resend_api_key": "re_test",
     }
     with pytest.raises(ValidationError, match="EMAIL_FROM"):
-        make_settings(**ready, email_from="Faz3a <onboarding@resend.dev>")
+        make_settings(**ready, email_from="Faz3a <no-reply@localhost>")
     with pytest.raises(ValidationError, match="AI provider"):
         make_settings(**ready, email_from="Faz3a <no-reply@example.com>")
+    # Resend's test sender is allowed while no domain is verified.
+    with pytest.raises(ValidationError, match="AI provider"):
+        make_settings(**ready, email_from="Faz3a <onboarding@resend.dev>")
 
 
 async def test_json_is_gzipped_when_the_client_accepts_it(client: AsyncClient) -> None:
